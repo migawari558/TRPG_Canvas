@@ -6,6 +6,14 @@ export const themes = [
   { id: 'midnight', name: 'ミッドナイト', description: '夜のセッションに、静かな紺', colors: { bg: '#121b25', paper: '#1c2936', panel: '#192431', text: '#e0e9ef', muted: '#a5b6c7', heading: '#dcc4ed', subheading: '#edca90', chapter: '#96d6dd', accent: '#a4cfae', onAccent: '#14251c', soft: '#2d4050', border: '#43586b', quote: '#253949', note: '#2b3d4b', branch: '#514632', ending: '#40394f' }, serif: true },
   { id: 'mono', name: 'モノクロ', description: '文字を引き立てる、白と墨', colors: { bg: '#ededed', paper: '#ffffff', panel: '#f5f5f5', text: '#242424', muted: '#686868', heading: '#34455a', subheading: '#65545d', chapter: '#303d4b', accent: '#303030', onAccent: '#ffffff', soft: '#e5e5e5', border: '#cccccc', quote: '#f1f1f1', note: '#eaeaea', branch: '#e4e4e4', ending: '#e0e0e0' }, serif: false },
   {
+    id: 'simple-black', name: 'ブラック', description: '黒とグレーのシンプルなダークテーマ', serif: false,
+    colors: {
+      bg: '#101010', paper: '#1c1c1c', panel: '#151515', text: '#efefef', muted: '#ababab',
+      heading: '#f5f5f5', subheading: '#d4d4d4', chapter: '#e6e6e6', accent: '#d6d6d6', onAccent: '#181818',
+      soft: '#2b2b2b', border: '#424242', quote: '#242424', note: '#292929', branch: '#303030', ending: '#262626'
+    }
+  },
+  {
     id: 'obsidian-gold', name: '黒金', description: '黒の背景と金のアクセント', serif: true,
     colors: {
       bg: '#10110f', paper: '#171816', panel: '#1d1f19', text: '#eae5d7', muted: '#b6ad98',

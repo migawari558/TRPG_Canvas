@@ -47,7 +47,8 @@ const chrome = {
   'tahoe-dark': { rail: '#101a28', onRail: '#e5f0ff', railMuted: '#a4b9d1', railActive: '#2a4360' },
   parchment: { rail: '#624a36', onRail: '#fff7ea', railMuted: '#e0cbb3', railActive: '#826248' },
   midnight: { rail: '#1b1523', onRail: '#f3e7f6', railMuted: '#c6afcf', railActive: '#4b3656' },
-  mono: { rail: '#303738', onRail: '#ffffff', railMuted: '#c1caca', railActive: '#505d5e' }
+  mono: { rail: '#303738', onRail: '#ffffff', railMuted: '#c1caca', railActive: '#505d5e' },
+  'simple-black': { rail: '#0b0b0b', onRail: '#efefef', railMuted: '#ababab', railActive: '#303030' }
 };
 
 export function documentTheme(id) {
