@@ -78,6 +78,18 @@ colors:
   error-dark: "#ffb4ab"
   error-reveal: "#a7352b"
   on-error: "#ffffff"
+  simple-black-accent: "#d6d6d6"
+  simple-black-on-accent: "#181818"
+  simple-black-bg: "#101010"
+  simple-black-paper: "#1c1c1c"
+  simple-black-panel: "#151515"
+  simple-black-text: "#efefef"
+  simple-black-muted: "#ababab"
+  simple-black-border: "#424242"
+  simple-black-soft: "#2b2b2b"
+  simple-black-heading: "#f5f5f5"
+  simple-black-quote: "#242424"
+  simple-black-note: "#292929"
   obsidian-gold-accent: "#d8b66c"
   obsidian-gold-on-accent: "#171711"
   obsidian-gold-bg: "#10110f"
@@ -198,7 +210,7 @@ This child system describes Android only. Nine semantic families retain desktop 
 
 ## Colors
 
-Nine families share the desktop semantic relationships: forest green; Tahoe blue in light and dark; warm parchment; dark mauve midnight; monochrome; black with gold (黒金 / obsidian-gold); pale sakura with deep rose (桜 / sakura); and deep teal with mint (深海 / ocean). Monochrome is the Android default. The first six families use overrides in mobile-themes.mjs. The three added families inherit their semantic values unchanged from ../themes.mjs. Frontmatter records the effective mobile values, not superseded baseline styles.
+Ten families share the desktop semantic relationships: forest green; Tahoe blue in light and dark; warm parchment; dark mauve midnight; monochrome; neutral black (ブラック / simple-black); black with gold (黒金 / obsidian-gold); pale sakura with deep rose (桜 / sakura); and deep teal with mint (深海 / ocean). Monochrome is the Android default. The first six families use overrides in mobile-themes.mjs. ブラック, 黒金, 桜 and 深海 inherit their palettes from ../themes.mjs. Frontmatter records the effective mobile values.
 
 ### Primary
 
@@ -207,7 +219,7 @@ Nine families share the desktop semantic relationships: forest green; Tahoe blue
 
 ### Secondary
 
-- **Error light / error dark:** destructive confirmation text adjusted for theme brightness through shared isDarkTheme detection, including the added black/gold and ocean dark families.
+- **Error light / error dark** adjusts destructive confirmation text for theme brightness through shared isDarkTheme detection.
 - **Error reveal / on-error:** intentional swipe background and its white label, independent of the resting draft surface.
 
 ### Neutral

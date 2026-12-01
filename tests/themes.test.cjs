@@ -5,13 +5,26 @@ test('new shared palettes stay readable and apply consistently to desktop theme 
  const {documentTheme,desktopThemeVariables}=await import('../src/desktop-themes.mjs');
  const luminance=color=>[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
  const contrast=(a,b)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
- for(const [id,dark] of [['obsidian-gold',true],['sakura',false],['ocean',true]]){
+ for(const [id,dark] of [['simple-black',true],['obsidian-gold',true],['sakura',false],['ocean',true]]){
   const c=getTheme(id).colors;
   assert.equal(normalizeAppearance({theme:id}).theme,id);
   assert.equal(isDarkTheme(id),dark);
   assert.deepEqual(c,documentTheme(id).colors);
   for(const role of ['paper','bg','panel','accent','onAccent','heading'])assert.equal(themeVariables(id)[`--theme-${role}`],desktopThemeVariables(id)[`--theme-${role}`]);
   for(const [foreground,background] of [[c.text,c.paper],[c.muted,c.bg],[c.muted,c.panel],[c.heading,c.paper],[c.accent,c.soft],[c.onAccent,c.accent]])assert.ok(contrast(foreground,background)>=4.5,`${id}: ${foreground} on ${background}`);
+ }
+});
+test('ブラック uses a neutral sans-serif palette and a dedicated dark rail',async()=>{
+ const {getTheme}=await import('../src/themes.mjs');
+ const {desktopThemeVariables}=await import('../src/desktop-themes.mjs');
+ const theme=getTheme('simple-black');
+ assert.equal(theme.name,'ブラック');
+ assert.equal(theme.serif,false);
+ assert.ok(!theme.glass);
+ const vars=desktopThemeVariables(theme.id);
+ assert.ok(vars['--theme-rail'] < theme.colors.bg);
+ for(const color of [...Object.values(theme.colors), ...['rail','onRail','railMuted','railActive'].map(role=>vars[`--theme-${role}`])]){
+  assert.match(color,/^#([\da-f]{2})\1\1$/i);
  }
 });
 test('all themes apply to standalone exports; invalid preferences cannot inject CSS',async()=>{

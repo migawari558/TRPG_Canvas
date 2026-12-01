@@ -19,7 +19,7 @@ app.whenReady().then(async()=>{try{
  await js(`(()=>{const input=document.querySelector('[aria-label="スマホ本文サイズ"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,12);input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await js(`(()=>{const select=document.querySelector('[aria-label="スマホ配色テーマ"]');select.value='forest';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
  await label('設定を閉じる');
- for (const theme of ['mono','midnight','parchment','tahoe-light','tahoe-dark','obsidian-gold','sakura','ocean','forest']) {
+ for (const theme of ['mono','simple-black','midnight','parchment','tahoe-light','tahoe-dark','obsidian-gold','sakura','ocean','forest']) {
   await label('スマホの設定');
   await js(`(()=>{const select=document.querySelector('[aria-label="スマホ配色テーマ"]');select.value=${JSON.stringify(theme)};select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await label('設定を閉じる');
