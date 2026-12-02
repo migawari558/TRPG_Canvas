@@ -11,10 +11,10 @@ test('new shared palettes stay readable and apply consistently to desktop theme 
   assert.equal(isDarkTheme(id),dark);
   assert.deepEqual(c,documentTheme(id).colors);
   for(const role of ['paper','bg','panel','accent','onAccent','heading'])assert.equal(themeVariables(id)[`--theme-${role}`],desktopThemeVariables(id)[`--theme-${role}`]);
-  for(const [foreground,background] of [[c.text,c.paper],[c.muted,c.bg],[c.muted,c.panel],[c.heading,c.paper],[c.accent,c.soft],[c.onAccent,c.accent]])assert.ok(contrast(foreground,background)>=4.5,`${id}: ${foreground} on ${background}`);
+  for(const [foreground,background] of [[c.text,c.paper],[c.muted,c.bg],[c.muted,c.panel],[c.heading,c.paper],[c.subheading,c.paper],[c.chapter,c.paper],[c.accent,c.soft],[c.onAccent,c.accent]])assert.ok(contrast(foreground,background)>=4.5,`${id}: ${foreground} on ${background}`);
  }
 });
-test('ブラック uses a neutral sans-serif palette and a dedicated dark rail',async()=>{
+test('ブラック uses blue headings, a neutral sans-serif palette, and a dedicated dark rail',async()=>{
  const {getTheme}=await import('../src/themes.mjs');
  const {desktopThemeVariables}=await import('../src/desktop-themes.mjs');
  const theme=getTheme('simple-black');
@@ -23,7 +23,12 @@ test('ブラック uses a neutral sans-serif palette and a dedicated dark rail',
  assert.ok(!theme.glass);
  const vars=desktopThemeVariables(theme.id);
  assert.ok(vars['--theme-rail'] < theme.colors.bg);
- for(const color of [...Object.values(theme.colors), ...['rail','onRail','railMuted','railActive'].map(role=>vars[`--theme-${role}`])]){
+ const {heading,subheading,chapter,...neutralColors}=theme.colors;
+ for(const color of [heading,subheading,chapter]){
+  const [red,green,blue]=color.slice(1).match(/../g).map(channel=>parseInt(channel,16));
+  assert.ok(blue>green && green>red,`${color} should have a blue tint`);
+ }
+ for(const color of [...Object.values(neutralColors), ...['rail','onRail','railMuted','railActive'].map(role=>vars[`--theme-${role}`])]){
   assert.match(color,/^#([\da-f]{2})\1\1$/i);
  }
 });
