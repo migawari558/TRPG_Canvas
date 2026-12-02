@@ -27,6 +27,13 @@ app.whenReady().then(async()=>{try{
   const luminance=color=>color.match(/[\d.]+/g).slice(0,3).map(Number).map(channel=>{channel/=255;return channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4;}).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
   const values=colors.map(luminance).sort((a,b)=>b-a);
   assert.ok((values[0]+.05)/(values[1]+.05)>=4.5,`${theme} primary button has insufficient contrast`);
+  if (theme === 'simple-black') {
+   const selection = await js(`(() => {
+    const style = getComputedStyle(document.querySelector('.mobile-library .mobile-primary'), '::selection');
+    return [style.backgroundColor, style.color];
+   })()`);
+   assert.deepEqual(selection, ['rgb(214, 214, 214)', 'rgb(24, 24, 24)']);
+  }
  }
  await js(`Array.from(document.querySelectorAll('button')).find(button=>button.textContent.includes('新しいシナリオ')).click()`);await delay(300);
  assert.ok(await js(`!!document.querySelector('[aria-label="シナリオ本文"]')`));

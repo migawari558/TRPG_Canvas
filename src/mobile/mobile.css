@@ -221,6 +221,7 @@
 }
 .mobile-app[data-theme='tahoe-light'] { --mobile-primary-bg: var(--theme-accent); }
 .mobile-app ::selection { background: var(--theme-soft); color: var(--theme-text); }
+.mobile-app[data-theme='simple-black'] ::selection { background: var(--theme-accent); color: var(--theme-onAccent); }
 .mobile-app * { scrollbar-width: thin; scrollbar-color: var(--theme-border) transparent; }
 .mobile-app button, .mobile-app summary { min-height: 48px; border-radius: 8px; }
 .mobile-app .mobile-header { min-height: 60px; gap: 4px; padding: 6px 12px; background: var(--theme-panel); }

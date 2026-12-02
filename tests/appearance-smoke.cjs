@@ -19,6 +19,20 @@ app.whenReady().then(async () => {
   const click = text => js(`Array.from(document.querySelectorAll('button')).find(el=>el.textContent.trim()===${JSON.stringify(text)}).click()`);
   const label = text => js(`document.querySelector('[aria-label=${JSON.stringify(text)}]').click()`);
   const range = (name,value) => js(`(()=>{const el=document.querySelector('[aria-label=${JSON.stringify(name)}]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${value});el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await click('表示設定');await label('テーマ：ブラック');await label('閉じる');
+  await delay(150);
+  const selectionColors = await js(`(() => {
+    const paragraph = document.querySelector('.tiptap p');
+    paragraph.closest('.tiptap').focus();
+    getSelection().selectAllChildren(paragraph);
+    const style = getComputedStyle(paragraph, '::selection');
+    return [style.backgroundColor, style.color];
+  })()`);
+  assert.deepEqual(selectionColors, ['rgb(214, 214, 214)', 'rgb(24, 24, 24)']);
+  assert.ok(await js('getSelection().toString().trim().length > 0'));
+  await delay(150);
+  fs.writeFileSync(path.join(output,'black-text-selection.png'),(await win.webContents.capturePage()).toPNG());
+  await js('getSelection().removeAllRanges()');
   await click('表示設定');await label('テーマ：Tahoe ダーク');await range('本文の文字サイズ',23);await range('メニュー・目次の文字サイズ',125);await delay(500);
   assert.equal(await js(`getComputedStyle(document.querySelector('.tiptap')).fontSize`),'23px');
   assert.equal(await js(`document.querySelector('.app').dataset.theme`),'tahoe-dark');
