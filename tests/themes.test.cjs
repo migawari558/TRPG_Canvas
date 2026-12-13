@@ -72,3 +72,19 @@ test('custom themes persist three safe colors and keep readable text in HTML exp
  removeCustomTheme(saved.id,storage);assert.equal(getTheme(saved.id).id,'forest');
  loadCustomThemes(storage);
 });
+
+test('theme fonts survive reload and support per-document overrides', async () => {
+  const {saveCustomTheme, loadCustomThemes, resolvedFonts, themes} = await import('../src/themes.mjs');
+  let record;
+  const storage = {setItem: (_, data) => { record = data; }, getItem: () => record};
+  const fonts = {fontFamily:'Meiryo', fontAdvanced:true, headingFontFamily:'Georgia', chapterFontFamily:'body', dialogueFontFamily:'Arial'};
+  const {id} = saveCustomTheme({name:'Ink', baseId:themes[0].id, background:'#ffffff', accent:'#226633', heading:'#112233', fonts}, storage);
+  loadCustomThemes(storage);
+  const result = resolvedFonts({theme:id});
+  assert.match(result.body, /^"Meiryo"/);
+  assert.match(result.heading, /^"Georgia"/);
+  assert.equal(result.chapter, result.body);
+  assert.match(result.dialogue, /^"Arial"/);
+  assert.match(resolvedFonts({theme:id,fontFamily:'Verdana'}).body, /^"Verdana"/);
+  loadCustomThemes(null);
+});

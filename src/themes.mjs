@@ -61,7 +61,7 @@ function normalizeCustomRecord(input) {
   if (!input || !themes.some(theme => theme.id === input.baseId) || !['background', 'accent', 'heading'].every(key => validColor.test(input[key]))) throw new Error('テーマの色または土台が不正です');
   const name = String(input.name || '').trim().slice(0, 30);
   if (!name) throw new Error('テーマ名を入力してください');
-  return { id: input.id, name, baseId: input.baseId, background: input.background.toLowerCase(), accent: input.accent.toLowerCase(), heading: input.heading.toLowerCase() };
+  return { id: input.id, name, fonts: input.fonts ? normalizeThemeFonts(input.fonts) : undefined, baseId: input.baseId, background: input.background.toLowerCase(), accent: input.accent.toLowerCase(), heading: input.heading.toLowerCase() };
 }
 export function previewCustomTheme(input) {
   const record = normalizeCustomRecord(input);
@@ -103,7 +103,7 @@ export function loadCustomThemes(storage = globalThis.localStorage) {
   return getThemes();
 }
 function persistCustomThemes(storage) {
-  if (storage) storage.setItem(customThemeKey, JSON.stringify(customThemes.map(({ id, name, baseId, background, accent, heading }) => ({ id, name, baseId, background, accent, heading }))));
+  if (storage) storage.setItem(customThemeKey, JSON.stringify(customThemes.map(normalizeCustomRecord)));
 }
 export function saveCustomTheme(input, storage = globalThis.localStorage) {
   const existing = getCustomTheme(input.id);
@@ -122,7 +122,7 @@ export function removeCustomTheme(id, storage = globalThis.localStorage) {
   try { persistCustomThemes(storage); } catch { customThemes = previous; throw new Error('自作テーマを削除できませんでした'); }
   globalThis.window?.dispatchEvent(new CustomEvent('trpg-custom-themes-change', { detail: { removedId: id, baseId: removed?.baseId || 'forest' } }));
 }
-loadCustomThemes();
+
 export const defaultAppearance = { theme: 'forest', fontSize: 17, uiScale: 100, fontFamily: 'system', fontAdvanced: false, headingFontFamily: 'system', chapterFontFamily: 'system', dialogueFontFamily: 'body' };
 export function normalizeFontFamily(value) {
   const font = String(value || 'system').trim().normalize('NFC');
@@ -133,8 +133,18 @@ export function cssFontFamily(value, fallback = "'Yu Gothic UI','Meiryo',sans-se
   return font === 'system' ? fallback : `"${font.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}",${fallback}`;
 }
 const normalizeDetailFont = value => value === 'body' ? 'body' : normalizeFontFamily(value);
+function normalizeThemeFonts(value) {
+  return {
+    fontFamily: normalizeFontFamily(value.fontFamily),
+    fontAdvanced: value.fontAdvanced === true,
+    headingFontFamily: normalizeDetailFont(value.headingFontFamily),
+    chapterFontFamily: normalizeDetailFont(value.chapterFontFamily),
+    dialogueFontFamily: normalizeDetailFont(value.dialogueFontFamily || 'body')
+  };
+}
+loadCustomThemes();
 export function normalizeDesign(value = {}) {
-  return { theme: getTheme(value?.theme).id, fontSize: Math.max(7, Math.min(28, Math.round(Number(value?.fontSize) || 17))), fontFamily: normalizeFontFamily(value?.fontFamily), fontAdvanced: value?.fontAdvanced === true, headingFontFamily: normalizeDetailFont(value?.headingFontFamily), chapterFontFamily: normalizeDetailFont(value?.chapterFontFamily), dialogueFontFamily: normalizeDetailFont(value?.dialogueFontFamily || 'body') };
+  return { theme: getTheme(value?.theme).id, fontSize: Math.max(7, Math.min(28, Math.round(Number(value?.fontSize) || 17))), ...normalizeThemeFonts(value ?? {}) };
 }
 export function normalizeAppearance(value = {}) {
   const design = normalizeDesign(value);
@@ -142,10 +152,15 @@ export function normalizeAppearance(value = {}) {
 }
 export function resolvedFonts(value = {}) {
   const design = normalizeDesign(value), theme = getTheme(design.theme);
-  const body = cssFontFamily(design.fontFamily), themeHeading = theme.serif ? "'Yu Mincho','YuMincho',serif" : body;
+  const defaults = theme.fonts ? resolveThemeFonts(theme.fonts, theme) : null;
+  return resolveThemeFonts(design, theme, defaults);
+}
+export function resolveThemeFonts(design, theme, defaults) {
+  if (defaults && design.fontFamily === 'system' && !design.fontAdvanced) return defaults;
+  const body = cssFontFamily(design.fontFamily, defaults?.body), themeHeading = theme.serif ? "'Yu Mincho','YuMincho',serif" : body;
   if (!design.fontAdvanced) return { body, heading: design.fontFamily === 'system' ? themeHeading : body, chapter: design.fontFamily === 'system' ? themeHeading : body, dialogue: body };
   const choose = (family, fallback) => family === 'body' ? body : family === 'system' ? fallback : cssFontFamily(family);
-  return { body, heading: choose(design.headingFontFamily, themeHeading), chapter: choose(design.chapterFontFamily, themeHeading), dialogue: choose(design.dialogueFontFamily, body) };
+  return { body, heading: choose(design.headingFontFamily, defaults?.heading ?? themeHeading), chapter: choose(design.chapterFontFamily, defaults?.chapter ?? themeHeading), dialogue: choose(design.dialogueFontFamily, defaults?.dialogue ?? body) };
 }
 export function themeVariables(id, fontSettings = 'system') {
   const theme = getTheme(id);

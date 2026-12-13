@@ -101,6 +101,10 @@ app.whenReady().then(async () => {
   assert.ok(await js(`document.documentElement.scrollWidth<=innerWidth`));
   fs.writeFileSync(path.join(output,'small-editor.png'),(await win.webContents.capturePage()).toPNG());
   win.setSize(1440,1000);await click('表示設定');await click('このテーマをもとに作る');
+  assert.equal(await js("document.querySelectorAll('.theme-chips button').length"),72);
+  await js("document.querySelector('.theme-chips button:last-child').click()");
+  await delay(100);
+  assert.equal(await js("document.querySelectorAll('.theme-chips')[1].firstElementChild.title"),'#f6f3ed');
   const color=async(name,value)=>js(`(()=>{const el=document.querySelector('[aria-label=${JSON.stringify(name)}]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await color('背景（本文）','#202a35');await color('アクセント','#5ec5a2');await color('見出し文字','#9ec6f4');
   assert.ok(await js(`document.querySelector('.theme-live-preview').textContent.includes('見出しのサンプル')`));

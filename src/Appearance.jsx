@@ -1,15 +1,32 @@
 import React, { useEffect, useState } from 'react';
 import { Check, RefreshCw, RotateCcw } from 'lucide-react';
 import { desktopThemeVariables } from './desktop-themes.mjs';
-import { themes, getThemes, getTheme, getCustomTheme, normalizeFontFamily, previewCustomTheme, saveCustomTheme, removeCustomTheme, defaultAppearance } from './themes.mjs';
+import { resolveThemeFonts, themes, getThemes, getTheme, getCustomTheme, normalizeFontFamily, previewCustomTheme, saveCustomTheme, removeCustomTheme, defaultAppearance } from './themes.mjs';
 
-export function ThemePicker({ value, onChange, label = 'テーマ' }) {
+const papers = ['#ffffff','#fbf6e9','#fff3f4','#edf6ef','#eef4fb','#f3effa',
+  '#efefee','#f3e5cd','#f8e1df','#e0ece2','#dfeaf4','#e8e1f2',
+  '#3e4146','#392f22','#3c202c','#203226','#243444','#342646',
+  '#302729','#162c2b','#182638','#252136','#191a1e','#090909'];
+const inks = ['#272933','#73512e','#963952','#a23825','#805d09','#42652c','#176450','#146272','#30599a','#554694','#803e85','#5a6370',
+  '#090909','#533426','#761337','#772411','#604700','#254418','#004937','#004757','#16356c','#352479','#601658','#414858'];
+const lights = ['#f6f3ed','#e3be98','#ffa7bc','#ffac90','#f0cf77','#b3da90','#81deba','#85dce5','#99c5ff','#beb2ff','#eca8ee','#bfc9d6',
+  '#ffffff','#ffe1bf','#ffd6e4','#ffd5bf','#ffecac','#dbf9b7','#c4ffe6','#bef6ff','#d3eaff','#e3dbff','#ffdcfa','#e3e8ed'];
+
+export function ThemePicker({ value, settings, onChange, label = 'テーマ' }) {
   const [draft, setDraft] = useState(null), [error, setError] = useState('');
   const selectedCustom = getCustomTheme(value);
-  const preview = draft ? previewCustomTheme({ ...draft, name: draft.name || 'プレビュー' }) : null;
+  const preview = draft ? previewCustomTheme({ ...draft, name: draft.name.trim() || 'プレビュー' }) : null;
+  const fonts = preview && resolveThemeFonts(preview.fonts, preview);
+  function choose(theme) {
+    setDraft(null);
+    onChange(theme.id, theme.fonts ? {
+      fontFamily: 'system', fontAdvanced: false, headingFontFamily: 'system',
+      chapterFontFamily: 'system', dialogueFontFamily: 'body'
+    } : {});
+  }
   function startEditing() {
     const selected = getTheme(value), base = selectedCustom ? getTheme(selectedCustom.baseId) : selected;
-    setDraft({ id: selectedCustom?.id, name: selectedCustom?.name || `${base.name}カスタム`, baseId: base.id, background: selectedCustom?.background || base.colors.paper, accent: selectedCustom?.accent || base.colors.accent, heading: selectedCustom?.heading || base.colors.heading });
+    setDraft({ fonts: selectedCustom?.fonts || settings, id: selectedCustom?.id, name: selectedCustom?.name || `${base.name}カスタム`, baseId: base.id, background: selectedCustom?.background || base.colors.paper, accent: selectedCustom?.accent || base.colors.accent, heading: selectedCustom?.heading || base.colors.heading });
     setError('');
   }
   function selectBase(baseId) {
@@ -17,21 +34,30 @@ export function ThemePicker({ value, onChange, label = 'テーマ' }) {
     setDraft(current => ({ ...current, baseId, name: current.id ? current.name : `${base.name}カスタム`, background: base.colors.paper, accent: base.colors.accent, heading: base.colors.heading }));
   }
   function save() {
-    try { const theme = saveCustomTheme(draft); onChange(theme.id); setDraft(null); setError(''); }
+    try { const theme = saveCustomTheme(draft); choose(theme); setError(''); }
     catch (reason) { setError(reason.message); }
   }
   function remove() {
     try { removeCustomTheme(selectedCustom.id); onChange(selectedCustom.baseId); setDraft(null); setError(''); }
     catch (reason) { setError(reason.message); }
   }
-  return <fieldset className="theme-picker"><legend>{label}</legend><div className="theme-grid">{getThemes().map(theme => <button key={theme.id} type="button" className={`theme-choice ${value === theme.id ? 'chosen' : ''}`} aria-label={`${label}：${theme.name}`} aria-pressed={value === theme.id} onClick={() => onChange(theme.id)}>
+  return <fieldset className="theme-picker"><legend>{label}</legend><div className="theme-grid">{getThemes().map(theme => <button key={theme.id} type="button" className={`theme-choice ${value === theme.id ? 'chosen' : ''}`} aria-label={`${label}：${theme.name}`} aria-pressed={value === theme.id} onClick={() => choose(theme)}>
     <span className="theme-swatch" style={desktopThemeVariables(theme.id)}><span>Aa</span><i/><i/>{value === theme.id && <Check size={15}/>}</span><strong>{theme.name}</strong><small>{theme.description}</small>
   </button>)}</div><button type="button" className="secondary-button theme-create" onClick={startEditing}>{selectedCustom ? 'このテーマを編集' : 'このテーマをもとに作る'}</button>
     {draft && <div className="theme-studio"><label>テーマ名<input aria-label="自作テーマ名" type="text" maxLength="30" value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })}/></label>
       <label>土台のテーマ<select aria-label="土台のテーマ" value={draft.baseId} onChange={event => selectBase(event.target.value)}>{themes.map(theme => <option key={theme.id} value={theme.id}>{theme.name}</option>)}</select></label>
-      <div className="theme-color-controls">{[['background', '背景（本文）'], ['accent', 'アクセント'], ['heading', '見出し文字']].map(([key, name]) => <label key={key}>{name}<input type="color" aria-label={name} value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })}/></label>)}</div>
-      <div className="theme-live-preview" style={{ background: preview.colors.paper, color: preview.colors.text, borderColor: preview.colors.border }}><strong style={{ color: preview.colors.heading }}>見出しのサンプル</strong><p>物語の本文をここで確認できます。</p><span style={{ background: preview.colors.soft, color: preview.colors.accent }}>アクセントとメモ枠</span></div>
-      <p>本文色と補助色は自動で決まります。見出しとアクセントは読みやすい明暗に調整します。</p>
+      <div className="theme-color-controls">{[['background', '背景（本文）'], ['accent', 'アクセント'], ['heading', '見出し文字']].map(([key, name]) => (
+        <div className="theme-colors" key={key} role="group" aria-label={name + 'の候補'}>
+          <label>{name}<input type="color" aria-label={name} value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })}/></label>
+          <div className="theme-chips">{(key === 'background' ? papers : preview.dark ? lights : inks).map(color =>
+            <button key={color} type="button" title={color} aria-label={name + ' ' + color} aria-pressed={draft[key] === color}
+              style={{ backgroundColor: color }} onClick={() => setDraft({ ...draft, [key]: color })}/>
+          )}</div>
+        </div>
+      ))}</div>
+      <TypographyControls value={draft.fonts} onChange={fonts => setDraft({ ...draft, fonts })} label="テーマの本文フォント"/>
+      <div className="theme-live-preview" style={{ fontFamily: fonts.body, background: preview.colors.paper, color: preview.colors.text, borderColor: preview.colors.border }}><b style={{ fontFamily: fonts.chapter, color: preview.colors.chapter }}>第一章　霧の港</b><strong style={{ fontFamily: fonts.heading, color: preview.colors.heading }}>見出しのサンプル</strong><p>沖合に、小さな灯りが揺れている。<br/><b style={{ fontFamily: fonts.dialogue }}>船長</b>「あれが灯台だ」</p><span style={{ background: preview.colors.soft, color: preview.colors.accent }}>アクセントとメモ枠</span></div>
+      <p>保存・選択するとテーマのフォントを適用します。本文色と補助色は自動で決まります。見出しとアクセントは読みやすい明暗に調整します。</p>
       {error && <p role="alert" className="theme-studio-error">{error}</p>}
       <div className="theme-studio-actions"><button type="button" onClick={save}>テーマを保存</button><button type="button" onClick={() => setDraft(null)}>キャンセル</button>{selectedCustom && <button type="button" onClick={remove}>このテーマを削除</button>}</div>
     </div>}
@@ -69,7 +95,7 @@ export function TypographyControls({ value, onChange, label = '本文と見出�
 }
 export default function Appearance({ value, onChange }) {
   return <div className="appearance-settings"><p className="modal-description">変更はすぐに画面へ反映し、この端末に保存します。</p>
-    <ThemePicker value={value.theme} onChange={theme => onChange({ ...value, theme })}/>
+    <ThemePicker settings={value} value={value.theme} onChange={(theme, fonts) => onChange({ ...value, ...fonts, theme })}/>
     <TypographyControls value={value} onChange={onChange}/>
     <FontSizeControl value={value.fontSize} onChange={fontSize => onChange({ ...value, fontSize })}/>
     <FontSizeControl label="メニュー・目次の文字サイズ" value={value.uiScale} min={70} max={125} unit="%" onChange={uiScale => onChange({ ...value, uiScale })}/>
