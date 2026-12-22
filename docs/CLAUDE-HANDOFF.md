@@ -26,8 +26,8 @@ TRPG Canvas はローカルで TRPG シナリオを書くアプリです。デ�
 
 | 対象 | 最初に見る場所 | 確認方法の例 |
 | --- | --- | --- |
-| デスクトップの執筆・目次 | `src/App.jsx`、`src/Editor.jsx`、`src/Outline.jsx` | `npm run dev`、`npm run test:writer`、`npm run test:search` |
-| フローチャート・カード | `src/Flow.jsx`、`src/flow-model.mjs` | `npm run test:flow-first`、`npm run test:hierarchy` |
+| デスクトップの執筆・目次 | `src/App.jsx`、`src/desktop/`（保存キュー・ダイアログ・上部バー）、`src/Editor.jsx`、`src/Outline.jsx` | `npm run dev`、`npm run test:writer`、`npm run test:search` |
+| フローチャート・カード | `src/Flow.jsx`、`src/flow/`（カード・詳細パネル・検索）、`src/flow-model.mjs` | `npm run test:flow-first`、`npm run test:hierarchy` |
 | 保存・読み込み | `src/api.js`、`electron/preload.cjs`、`electron/main.cjs`、`electron/storage.cjs` | `node --test tests/workspace.test.cjs`、`npm run test:startup` |
 | 書き出し | `src/ExportDialog.jsx`、`src/export.mjs`、`src/docx-export.mjs`、`electron/pdf.cjs` | `npm run test:docx`、`npm run test:pdf-pagination` |
 | Android・同期 | `src/mobile/`、`android/`、`capacitor.config.json` | `npm run test:mobile`、`npm run test:mobile-sync` |

@@ -81,3 +81,18 @@ test('horizontal arrangement respects nested group connections and puts informat
  assert.ok(deleted.nodes.filter(n=>n.type==='sceneInfo').every(n=>n.data.sceneId===null));
  assert.equal(withInfo.nodes.filter(isSceneNode).length,3);
 });
+test('adding cards places them beside the flow, inside the chosen group, or after a connected scene',async()=>{
+ const {addFlowCard,addNextScene,revealFlowNode,absolutePosition}=await import('../src/flow-model.mjs');
+ const empty={nodes:[],edges:[]},find=(result)=>result.flow.nodes.find(n=>n.id===result.id);
+ assert.deepEqual(find(addFlowCard(empty,'scene')).position,{x:60,y:60});
+ const base={nodes:[{id:'g',type:'sceneGroup',position:{x:0,y:0},style:{width:400,height:300},data:{label:'章',collapsed:true}},{id:'a',type:'scene',parentId:'g',position:{x:20,y:100},data:{label:'導入'}},{id:'b',type:'scene',position:{x:600,y:60},data:{label:'結末'}}],edges:[]},before=structuredClone(base);
+ assert.deepEqual(find(addFlowCard(base,'group')).position,{x:960,y:60});
+ const grouped=addFlowCard(base,'scene','g');
+ assert.equal(find(grouped).parentId,'g');assert.equal(grouped.flow.nodes.find(n=>n.id==='g').data.collapsed,false);
+ const first=addNextScene(base,'a'),second=addNextScene(first.flow,'a');
+ assert.equal(find(first).parentId,'g');assert.deepEqual(find(first).position,{x:380,y:100});
+ assert.deepEqual(first.flow.edges.map(({source,target})=>({source,target})),[{source:'a',target:first.id}]);
+ assert.ok(absolutePosition(find(second),second.flow.nodes).y>=absolutePosition(find(first),first.flow.nodes).y+165+40);
+ assert.equal(revealFlowNode(base,'a').nodes[0].data.collapsed,false);assert.equal(revealFlowNode(base,'b').nodes[0].data.collapsed,true);
+ assert.deepEqual(base,before);
+});

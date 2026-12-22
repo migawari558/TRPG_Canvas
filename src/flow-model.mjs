@@ -1,5 +1,4 @@
-import { uid } from './model.mjs';
-import { outline } from './model.mjs';
+import { outline, uid } from './model.mjs';
 
 export const FLOW_GRID = 20;
 export const snapFlowPosition = position => ({ x: Math.round(position.x / FLOW_GRID) * FLOW_GRID, y: Math.round(position.y / FLOW_GRID) * FLOW_GRID });
@@ -19,6 +18,65 @@ export function addSceneInformation(flow, sceneId) {
   const origin = scene.parentId ? absolutePosition(flow.nodes.find(node => node.id === scene.parentId), flow.nodes) : { x: 0, y: 0 };
   const snapped = snapFlowPosition({ x: position.x, y });
   return { ...flow, nodes: [...flow.nodes, { id: uid(), type: 'sceneInfo', ...(scene.parentId ? { parentId: scene.parentId } : {}), position: { x: snapped.x - origin.x, y: snapped.y - origin.y }, data: { label: '新しい情報', memo: '', condition: '', sceneId } }] };
+}
+
+// Cards that React Flow has not measured yet are assumed to be 260 x 165.
+const cardWidth = node => node.style?.width || node.measured?.width || 260;
+const cardHeight = node => node.style?.height || node.measured?.height || 165;
+
+export function newScene(position) {
+  return { id: uid(), type: 'scene', position, data: { label: '新しいシーン', memo: '' } };
+}
+
+export function updateFlowNodeData(flow, id, patch) {
+  return { ...flow, nodes: flow.nodes.map(node => node.id === id ? { ...node, data: { ...node.data, ...patch } } : node) };
+}
+
+// Adds a scene or group to the right of everything, or inside groupId.
+export function addFlowCard(flow, kind, groupId = null) {
+  const x = flow.nodes.length ? Math.max(...flow.nodes.map(node => absolutePosition(node, flow.nodes).x + cardWidth(node))) + 100 : 60;
+  const position = snapFlowPosition({ x, y: 60 });
+  const card = kind === 'group'
+    ? { id: uid(), type: 'sceneGroup', position, style: { width: 400, height: 300 }, data: { label: '新しいグループ' } }
+    : newScene(position);
+  const next = { ...flow, nodes: [...flow.nodes, card] };
+  return { id: card.id, flow: groupId ? updateFlowNodeData(moveToGroup(next, card.id, groupId), groupId, { collapsed: false }) : next };
+}
+
+// Adds a connected scene to the right of predecessorId, below any card in the way.
+export function addNextScene(flow, predecessorId) {
+  const predecessor = flow.nodes.find(node => node.id === predecessorId);
+  const origin = absolutePosition(predecessor, flow.nodes);
+  const position = snapFlowPosition({ x: origin.x + cardWidth(predecessor) + 100, y: origin.y });
+  const siblings = flow.nodes.filter(node => node.parentId === predecessor.parentId);
+  const inTheWay = node => {
+    const point = absolutePosition(node, flow.nodes);
+    return position.x < point.x + cardWidth(node) + 20 && position.x + 240 > point.x
+      && position.y < point.y + cardHeight(node) + 40 && position.y + 100 > point.y;
+  };
+  let obstacle;
+  while ((obstacle = siblings.find(inTheWay))) {
+    const bottom = absolutePosition(obstacle, flow.nodes).y + cardHeight(obstacle) + 40;
+    position.y = Math.ceil(bottom / FLOW_GRID) * FLOW_GRID;
+  }
+  const parent = flow.nodes.find(node => node.id === predecessor.parentId);
+  const parentPosition = parent ? absolutePosition(parent, flow.nodes) : { x: 0, y: 0 };
+  const scene = {
+    ...newScene({ x: position.x - parentPosition.x, y: position.y - parentPosition.y }),
+    ...(parent ? { parentId: parent.id } : {}),
+  };
+  return { id: scene.id, flow: { ...flow, nodes: [...flow.nodes, scene], edges: [...flow.edges, { id: uid(), source: predecessorId, target: scene.id }] } };
+}
+
+// Opens every collapsed group that contains the node.
+export function revealFlowNode(flow, id) {
+  const byId = new Map(flow.nodes.map(node => [node.id, node])), ancestors = new Set();
+  let parent = byId.get(byId.get(id)?.parentId);
+  while (parent && !ancestors.has(parent.id)) {
+    ancestors.add(parent.id);
+    parent = byId.get(parent.parentId);
+  }
+  return { ...flow, nodes: flow.nodes.map(node => ancestors.has(node.id) ? { ...node, data: { ...node.data, collapsed: false } } : node) };
 }
 
 export function informationEdges(flow) {
