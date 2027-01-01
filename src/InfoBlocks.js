@@ -2,6 +2,7 @@ import { Extension, wrappingInputRule } from '@tiptap/core';
 import Blockquote from '@tiptap/extension-blockquote';
 import { Plugin, Selection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { appendDialogue, dialogueDepth, focusSpeaker } from './dialogue-commands.js';
 
 const labels = { blockquote: '共有情報', gmNote: 'GMメモ' };
 const isEmptyParagraph = node => node?.type.name === 'paragraph' && !node.content.size;
@@ -70,18 +71,20 @@ export function leaveInfoBlock(state, dispatch) {
   return true;
 }
 
-function continueButton(name) {
+function continueButton(name, editor) {
+  const dialogue = name === 'dialogue';
   return view => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'info-block-continue';
     button.contentEditable = 'false';
     button.tabIndex = -1;
-    button.textContent = `＋ 別の${labels[name]}を続ける`;
-    button.title = '空行を入れずに、次の枠を作ります（Ctrl+Shift+Enter）';
+    button.textContent = dialogue ? '＋ 次の人のセリフ' : `＋ 別の${labels[name]}を続ける`;
+    button.title = dialogue ? '次の行に、別の話者のセリフを続けます（Ctrl+Shift+Enter）' : '空行を入れずに、次の枠を作ります（Ctrl+Shift+Enter）';
     button.addEventListener('mousedown', event => event.preventDefault());
     button.addEventListener('click', event => {
       event.preventDefault();
+      if (dialogue) { view.focus(); appendDialogue(view.state, view.dispatch); focusSpeaker(editor); return; }
       appendInfoBlock(view.state, view.dispatch);
       view.focus();
     });
@@ -98,13 +101,16 @@ export const InfoBlocks = Extension.create({
   },
   addProseMirrorPlugins() {
     if (!this.options.showButton) return [];
+    const { editor } = this;
     return [new Plugin({
       props: {
         decorations(state) {
-          const { $to } = state.selection, depth = infoDepth($to);
+          const { $to } = state.selection, line = dialogueDepth($to), depth = line || infoDepth($to);
           if (!depth) return null;
+          // Between two lines of a conversation the button would cover the next one.
+          if (line && state.doc.resolve($to.after(line)).nodeAfter?.type.name === 'dialogue') return null;
           const name = $to.node(depth).type.name;
-          return DecorationSet.create(state.doc, [Decoration.widget($to.end(depth), continueButton(name), {
+          return DecorationSet.create(state.doc, [Decoration.widget($to.end(depth), continueButton(name, editor), {
             side: 1, key: `continue-${name}`, ignoreSelection: true, stopEvent: () => true
           })]);
         }

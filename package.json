@@ -1,6 +1,6 @@
 {
   "name": "trpg-canvas",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "TRPGシナリオのためのローカル執筆アプリ",
   "main": "electron/main.cjs",

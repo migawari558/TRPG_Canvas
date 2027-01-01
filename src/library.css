@@ -1,10 +1,10 @@
 /* Chips in the manuscript */
 .tiptap .todo-pin { border: 1px solid color-mix(in srgb, var(--theme-accent) 55%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--theme-accent) 7%, transparent); cursor: pointer; }
 .tiptap .todo-pin { display: inline-block; margin: 0 .15em; padding: 0 .4em; color: var(--theme-accent); font-family: 'Yu Gothic UI', 'Meiryo', sans-serif; font-size: max(10px, .68em); font-weight: 600; line-height: 1.6; text-indent: 0; vertical-align: .1em; white-space: normal; user-select: none; }
-/* References read as ordinary text with a faint underline; characters have none. */
+/* References read as ordinary text with a faint underline; characters have none until pointed at. */
 .tiptap .library-ref { text-decoration: underline dotted color-mix(in srgb, var(--theme-muted) 75%, transparent); text-underline-offset: .25em; cursor: pointer; }
 .tiptap .library-ref.unresolved { text-decoration: underline wavy var(--theme-muted); }
-.tiptap .library-ref.npc { text-decoration: none; cursor: text; }
+.tiptap .library-ref.npc:not(:hover) { text-decoration: none; }
 .tiptap :is(.todo-pin, .library-ref):focus-visible, .tiptap :is(.todo-pin, .library-ref).ProseMirror-selectednode { outline: 2px solid var(--theme-accent); outline-offset: 1px; }
 
 /* Popovers */
@@ -76,6 +76,7 @@
 .item-form > div { display: flex; justify-content: flex-end; gap: 6px; }
 .item-form > div button { padding: 5px 10px; }
 .info-blocks-list { margin-top: 18px; }
+.info-blocks-list + .info-blocks-list { margin-top: 4px; }
 .info-blocks-list summary { padding: 4px; color: var(--theme-muted); cursor: pointer; }
 .info-blocks-list summary span { margin-left: 6px; }
 .info-bar { display: flex; align-items: center; gap: 4px; }
@@ -96,7 +97,10 @@
 .item-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 3px 0 0; color: var(--theme-text); font-size: 1em; line-height: 1.7; white-space: pre-wrap; }
 .item-body.open { -webkit-line-clamp: unset; }
 .panel-body .item-expand { padding: 2px 0; color: var(--theme-accent); }
-.tiptap .dialogue-speaker { position: relative; }
+.tiptap :is(.dialogue, .dialogue-speaker) { position: relative; }
+/* Lines of one conversation stay together. */
+.tiptap .node-dialogue:has(+ .node-dialogue) .dialogue { margin-bottom: 0; padding-bottom: 2px; }
+.tiptap .node-dialogue + .node-dialogue .dialogue { margin-top: 0; padding-top: 2px; }
 .speaker-suggestions { position: absolute; z-index: 30; top: 100%; left: 0; display: flex; flex-direction: column; min-width: 150px; max-width: 260px; margin: 0; padding: 4px; border: 1px solid var(--theme-border); border-radius: 7px; background: var(--theme-paper); box-shadow: 0 4px 14px #00000026; font-family: 'Yu Gothic UI', 'Meiryo', sans-serif; font-size: calc(12px * var(--ui-scale, 1)); font-weight: 400; line-height: 1.6; }
 .speaker-suggestions button { display: block; flex: none; min-width: 0; padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--theme-text); font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .speaker-suggestions button[aria-selected="true"] { background: var(--theme-soft); color: var(--theme-accent); }

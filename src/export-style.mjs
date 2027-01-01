@@ -83,6 +83,7 @@ export function exportStyle(options) {
     li[data-type="taskItem"] ul{margin:0 0 0 14px}
     .scenario-body img{display:block;max-width:100%;height:auto;max-height:${Math.min(220, paperHeight - 25.4)}mm;object-fit:contain;margin:12px 0;break-inside:avoid}
     .dialogue{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:3em;margin:1.35em 0;padding:.1em 0}
+    .dialogue:has(+ .dialogue){margin-bottom:.15em}.dialogue + .dialogue{margin-top:.15em}
     .dialogue-speaker{font-family:${fonts.dialogue};max-width:14em;overflow-wrap:anywhere;font-weight:800;color:${c.text};line-height:1.95}
     .dialogue-body{min-width:0}.dialogue-body p{margin:0}
     .dialogue-segment{break-inside:avoid;page-break-inside:avoid}.dialogue-segment+.dialogue-segment{margin-top:0}

@@ -22,12 +22,11 @@ function chipView(render) {
   };
 }
 
-// kinds: Map of library names to kinds, or null where nothing checks them. A name that
-// belongs to a character looks like any other text: no mark, no popover, no focus stop.
+// kinds: Map of library names to kinds, or null where nothing checks them. A character's
+// name looks like any other text until it is pointed at.
 export function styleReference(dom, name, kinds) {
   const kind = kinds?.get(name), npc = kind === 'npc', unresolved = !!kinds && !kind;
   dom.className = `library-ref${npc ? ' npc' : ''}${unresolved ? ' unresolved' : ''}`;
-  if (npc) { dom.removeAttribute('tabindex'); dom.removeAttribute('role'); dom.removeAttribute('aria-label'); return; }
   dom.tabIndex = 0;
   dom.setAttribute('role', 'button');
   dom.setAttribute('aria-label', `${name}（${unresolved ? '未登録の参照' : '参照'}）`);

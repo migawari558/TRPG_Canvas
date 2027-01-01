@@ -103,7 +103,8 @@ app.whenReady().then(async () => {
     assert.equal(await js(`${q('.library-picker [aria-selected="true"]')}.textContent.includes('水城遥')`), true);
     await key('Enter'); await delay(600);
     assert.equal(await js(`!!${q('.library-picker')}`), false);
-    assert.equal(await js(`document.querySelectorAll('.paper .library-ref').length`), 0, 'A character is ordinary text');
+    assert.equal(await js(`document.querySelectorAll('.paper .library-ref.npc').length`), 1, 'A character is linked to the library');
+    assert.equal(await js(`getComputedStyle(${q('.paper .library-ref.npc')}).textDecorationLine`), 'none', 'and looks like ordinary text');
     assert.ok((await manuscript()).includes('主人は水城遥'));
     assert.ok(!(await js(`${q('.panel-list')}.textContent.includes('本文に未登場')`)));
     await type('、鍵は＠灰原');
@@ -113,7 +114,7 @@ app.whenReady().then(async () => {
     assert.equal(await js(`${q('.panel-list')}.textContent.includes('灰原')`), true);
     assert.equal(await js(`!!${q('[aria-label="情報を検索"]')}`), false, 'Search opens from its icon');
     doc = await saved(); noChipNodes(doc);
-    assert.ok(doc.markdown.includes('主人は水城遥、鍵は[[灰原]]'), doc.markdown);
+    assert.ok(doc.markdown.includes('主人は[[水城遥]]、鍵は[[灰原]]'), doc.markdown);
     assert.equal(doc.library.items.length, 2);
 
     // Tag filter.
@@ -126,18 +127,19 @@ app.whenReady().then(async () => {
     assert.equal(await js(`document.querySelectorAll('.panel-list > li').length`), 1);
     await clickText('.info-filter button', '#港'); await delay(200);
 
-    // Renaming information renames its references; renaming a character leaves the text alone.
+    // Renaming information or a character renames its references.
     await click('[role="tab"][aria-label="情報"]'); await delay(200);
     await click('[aria-label="編集: 灰原"]'); await delay(200);
     await fill('.item-form [aria-label="名前"]', '灰原の鍵'); await fill('.item-form [aria-label="内容"]', '灯室を開ける'); await clickText('.item-form button', '保存'); await delay(400);
-    assert.equal(await js(`${q('.paper .library-ref')}.textContent`), '灰原の鍵');
+    assert.equal(await js(`${q('.paper .library-ref:not(.npc)')}.textContent`), '灰原の鍵');
     assert.equal(await js(`document.querySelectorAll('.paper .library-ref.unresolved').length`), 0);
     await click('[role="tab"][aria-label="NPC"]'); await delay(200);
     await click('[aria-label="編集: 水城遥"]'); await delay(200);
     await fill('.item-form [aria-label="名前"]', '水城はるか'); await clickText('.item-form button', '保存'); await delay(600);
-    assert.ok((await manuscript()).includes('主人は水城遥'));
-    assert.ok(await js(`${q('.panel-list')}.textContent.includes('本文に未登場')`));
-    // A hand-typed reference to a character is plain text and stays as written.
+    assert.ok((await manuscript()).includes('主人は水城はるか'));
+    await js(`${q('.paper .library-ref.npc')}.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));undefined`); await delay(200);
+    assert.ok(await js(`${q('.ref-popover')}.textContent.includes('灯台守の娘')`), 'Pointing at a character shows who it is');
+    // A hand-typed reference to a character is linked once the scenario is opened again.
     await js(`${q('.paper .tiptap')}.focus();undefined`); await key('End', ['control']);
     await type(' [[水城はるか]]'); await delay(200);
     await win.webContents.reload(); await delay(1200);
@@ -159,6 +161,24 @@ app.whenReady().then(async () => {
     assert.ok((await saved()).markdown.includes(':::dialogue 水城はるか'));
     await key('Enter', ['control']); await type('::店番 こんばんは'); await delay(300);
     assert.deepEqual(await js(`[...document.querySelectorAll('[aria-label="セリフの話者名"]')].map(input=>input.value)`), ['水城はるか', '店番']);
+    // A conversation: each way to go on starts the next speaker on the very next line.
+    const speakers = () => js(`[...document.querySelectorAll('[aria-label="セリフの話者名"]')].map(input=>input.value)`);
+    const inSpeaker = () => js(`document.activeElement.getAttribute('aria-label')==='セリフの話者名' && document.activeElement.value===''`);
+    await key('Enter', ['control', 'shift']); await delay(400);
+    assert.ok(await inSpeaker(), 'Ctrl+Shift+Enter asks who speaks next');
+    assert.equal(await js(`${q('.speaker-suggestions button')}.textContent`), '水城はるか', 'The other speaker is offered first');
+    await key('Down'); await key('Enter'); await delay(300); await type('お茶をどうぞ。');
+    await js(`${q('.info-block-continue')}.click();undefined`); await delay(400);
+    assert.ok(await inSpeaker(), 'The button does the same');
+    await key('Backspace'); await delay(300);
+    assert.deepEqual(await speakers(), ['水城はるか', '店番', '水城はるか'], 'Backspace takes an unused line away');
+    await key('Enter'); await type('::店番 どうも。'); await delay(300);
+    assert.deepEqual(await speakers(), ['水城はるか', '店番', '水城はるか', '店番'], 'A name on a new line changes the speaker');
+    const talk = (await saved()).content.content.slice(-4);
+    assert.deepEqual(talk.map(line => [line.type, line.attrs?.speaker, line.content.length]), [['dialogue', '水城はるか', 1], ['dialogue', '店番', 1], ['dialogue', '水城はるか', 1], ['dialogue', '店番', 1]]);
+    const gap = await js(`(()=>{const lines=[...document.querySelectorAll('.paper .dialogue')];return lines[1].getBoundingClientRect().top-lines[0].getBoundingClientRect().bottom})()`);
+    assert.ok(gap > -1 && gap < 8, `Lines stay together: ${gap}`);
+    await shot('conversation.png');
     await js(`document.querySelectorAll('[aria-label="セリフの話者名"]')[0].focus();undefined`); await fill('[aria-label="セリフの話者名"]', '店'); await delay(200);
     assert.ok(await js(`${q('.speaker-suggestions')}.textContent.includes('店番')`), 'Speakers already used are offered');
     await key('Escape'); assert.equal(await js(`!!${q('.speaker-suggestions')}`), false);
@@ -180,7 +200,7 @@ app.whenReady().then(async () => {
     await js(`${q('.brand')}.click();undefined`); await delay(300);
     await clickText('.scenario-card', '参照'); await delay(900);
     assert.equal(await js(`document.querySelectorAll('.paper .todo-pin').length`), 2);
-    assert.equal(await js(`document.querySelectorAll('.paper .library-ref').length`), 2);
+    assert.equal(await js(`document.querySelectorAll('.paper .library-ref').length`), 3);
     assert.equal(await manuscript(), before);
     assert.equal(await js(`${q('[role="tab"][aria-selected="true"]')}.getAttribute('aria-label')`), '情報');
     assert.deepEqual((await saved()).content, stored.content);
@@ -226,6 +246,17 @@ app.whenReady().then(async () => {
     assert.equal(await js(`${q('[aria-label="執筆メモ"]')}.innerText.trim()`), '構想メモ');
     await js(`${q('[aria-label="執筆メモ"]')}.focus();undefined`); await key('z', ['control']);
     assert.equal(await js(`${q('[aria-label="執筆メモ"]')}.innerText.trim()`), '構想メモ');
+
+    // Frames in the manuscript are listed apart: for players, and for the GM only.
+    await click('.brand'); await delay(500); await clickText('.scenario-card', '霧の向こうの灯台'); await delay(900);
+    await js(`${q('.paper .tiptap')}.focus();undefined`); await key('End', ['control']); await key('Enter'); await type('!!! 裏の事情');
+    await click('[role="tab"][aria-label="情報"]'); await delay(300);
+    const groups = await js(`[...document.querySelectorAll('.info-blocks-list')].map(list=>[list.dataset.blocks,list.querySelector('summary').textContent,list.querySelectorAll('li').length])`);
+    const frames = await js(`['blockquote','.gm-note'].map(name=>document.querySelectorAll('.ProseMirror '+name).length)`);
+    assert.ok(frames[0] > 0 && frames[1] > 0, `Both kinds are present: ${frames}`);
+    assert.deepEqual(groups, [['blockquote', `本文の共有情報${frames[0]}`, frames[0]], ['gmNote', `本文のGMメモ${frames[1]}`, frames[1]]]);
+    await js(`document.querySelectorAll('.info-blocks-list').forEach(list=>{list.open=true});undefined`); await delay(200);
+    await fs.writeFile(path.join(output, 'block-groups.png'), (await win.webContents.capturePage()).toPNG());
 
     assert.deepEqual(errors, []);
     console.log('Library smoke test passed');

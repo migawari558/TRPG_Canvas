@@ -5,7 +5,7 @@ import { findByTitle, kindLabel, normalizeLibrary, upsertItem } from '../library
 import { uid } from '../model.mjs';
 import { closePicker, pickerKey } from './picker.js';
 import { styleReference } from './nodes.js';
-import { speakerNames } from './manuscript.js';
+import { speakerSuggestions } from './manuscript.js';
 
 const composing = event => event.nativeEvent.isComposing || event.keyCode === 229;
 
@@ -86,9 +86,7 @@ function PickerList({ editor, library, onChange }) {
     const { from } = picker;
     editor.chain().focus().command(({ tr, state }) => {
       const marks = state.doc.resolve(from).marks().filter(mark => mark.type.name !== 'link');
-      // Characters are written as ordinary text, everything else as a reference.
-      const content = kind === 'npc' ? state.schema.text(name, marks) : state.schema.nodes.libraryRef.create({ name }, null, marks);
-      tr.replaceWith(from, state.selection.from, content).setMeta(pickerKey, 'close');
+      tr.replaceWith(from, state.selection.from, state.schema.nodes.libraryRef.create({ name }, null, marks)).setMeta(pickerKey, 'close');
       return true;
     }).run();
   }
@@ -126,7 +124,7 @@ export default function InlineLayer({ editor, doc, onChange, onOpenItem }) {
 
   useEffect(() => {
     const dom = editor.view.dom;
-    const chipOf = event => event.target.closest?.('.todo-pin, .library-ref:not(.npc)');
+    const chipOf = event => event.target.closest?.('.todo-pin, .library-ref');
     const show = (element, pos = editor.view.posAtDOM(element, 0)) => {
       clearTimeout(hideTimer.current);
       if (popRef.current?.edit) return;
@@ -163,15 +161,12 @@ export default function InlineLayer({ editor, doc, onChange, onOpenItem }) {
       const { selection: current } = editor.state;
       if (!editor.view.hasFocus() || !(current instanceof NodeSelection)) return;
       const element = editor.view.nodeDOM(current.from);
-      if (element?.matches?.('.todo-pin, .library-ref:not(.npc)')) show(element, current.from);
+      if (element?.matches?.('.todo-pin, .library-ref')) show(element, current.from);
     };
     const typing = ({ transaction }) => { if (transaction.docChanged && !popRef.current?.edit) setPop(null); };
     const scrolled = () => { if (!popRef.current?.edit) setPop(null); };
     // Names offered in the speaker field of a line of dialogue.
-    editor.storage.dialogue.suggestions = except => [...new Set([
-      ...normalizeLibrary(latest.current.doc.library).items.filter(item => item.kind === 'npc' && item.title).map(item => item.title),
-      ...speakerNames(editor.state.doc, except)
-    ])];
+    editor.storage.dialogue.suggestions = except => speakerSuggestions(editor.state.doc, except, latest.current.doc.library);
     editor.storage.todoPin.edit = edit;
     editor.storage.libraryRef.open = openName;
     dom.addEventListener('mouseover', over); dom.addEventListener('mouseout', out); dom.addEventListener('focusin', over); dom.addEventListener('focusout', out); dom.addEventListener('click', click); dom.addEventListener('keydown', keydown, true);

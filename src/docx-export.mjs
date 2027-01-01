@@ -128,7 +128,8 @@ async function blocks(nodes, context, depth = 0) {
         new TableCell({ width: { size: 76, type: WidthType.PERCENTAGE }, borders: noBorders, children: [child.type === 'paragraph' ? paragraph(child, { font: context.fonts.body, size: context.bodySize, color: context.colors.text }) : new Paragraph({ children: textChildren(child.content, { font: context.fonts.body, size: context.bodySize, color: context.colors.text }) })] })
       ] }));
       if (rows.length) result.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: noBorders, rows }));
-      result.push(new Paragraph({ spacing: { after: 80 } }));
+      // Word joins adjacent tables, so lines of one conversation are kept apart by a thin gap.
+      result.push(new Paragraph({ spacing: nodes[position + 1]?.type === 'dialogue' ? { line: 80, lineRule: LineRuleType.EXACT, after: 0 } : { after: 80 } }));
     } else if (node.type === 'image') {
       const image = await imageData(node, context.columnWidthPx);
       if (image) result.push(new Paragraph({ children: [new ImageRun({ type: image.type, data: image.bytes, transformation: { width: image.width, height: image.height }, altText: { title: image.alt, description: image.alt, name: image.alt } })], alignment: AlignmentType.CENTER, spacing: { before: 120, after: 120 } }));

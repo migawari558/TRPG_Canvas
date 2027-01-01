@@ -15,6 +15,7 @@ import { GmNote } from './GmNote.js';
 import { InfoBlocks, SharedInformation } from './InfoBlocks.js';
 import { gmNoteToMarkdown } from './gm-markdown.mjs';
 import { Dialogue } from './Dialogue.jsx';
+import { focusSpeaker } from './dialogue-commands.js';
 import { dialogueToMarkdown } from './dialogue-markdown.mjs';
 import { ScenarioImage, isEmbeddedImage, readImageFile } from './ScenarioImage.js';
 import { imageWidths, normalizeImageWidth } from './image-size.mjs';
@@ -135,7 +136,7 @@ export default function ScenarioEditor({ doc, onChange, onEdit, onReady, documen
     [ListTodo, 'チェックリスト', () => editor.chain().focus().toggleTaskList().run(), editor.isActive('taskList')],
     [Quote, '共有情報（HTMLでコピー可能）', () => editor.chain().focus().toggleBlockquote().run(), editor.isActive('blockquote')],
     [StickyNote, 'GMメモ（角丸・網掛け）', () => editor.chain().focus().toggleGmNote().run(), editor.isActive('gmNote')],
-    [MessageSquareText, 'セリフを追加', () => { editor.chain().focus().insertDialogue().run(); requestAnimationFrame(() => document.querySelector('.dialogue-speaker input:focus') || [...document.querySelectorAll('.dialogue-speaker input')].at(-1)?.focus()); }, editor.isActive('dialogue')],
+    [MessageSquareText, 'セリフを追加', () => { editor.chain().focus().insertDialogue().run(); focusSpeaker(editor); }, editor.isActive('dialogue')],
     [ImagePlus, '画像を挿入', () => imageInput.current.click()],
     [Code2, 'コードブロック', () => editor.chain().focus().toggleCodeBlock().run(), editor.isActive('codeBlock')],
     [Minus, '区切り線', () => editor.chain().focus().setHorizontalRule().run()],

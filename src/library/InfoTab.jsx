@@ -6,6 +6,8 @@ import { renameReferences, reveal } from './manuscript.js';
 
 export const groupOf = kind => kind === 'npc' ? 'npc' : 'info';
 const groupLabels = { npc: 'NPC', info: '情報' };
+// Frames in the manuscript, by who may read them.
+const blockGroups = [['blockquote', '共有情報'], ['gmNote', 'GMメモ']];
 
 // An unsaved form survives switching tabs, closing the panel or the app.
 function readDraft(key) {
@@ -111,9 +113,7 @@ export default function InfoTab({ group, doc, editor, manuscript, openItem, onIt
     const previous = library.items.find(item => item.id === draft.id);
     onChange({ library: upsertItem(library, { id: draft.id, kind: draft.kind, title, body: draft.body, tags: parseTags(draft.tags) }) });
     const shared = previous && library.items.some(item => item.id !== draft.id && item.title === previous.title);
-    // Characters are plain text in the manuscript, which a rename never rewrites.
-    const referenced = previous && previous.kind !== 'npc' && draft.kind !== 'npc';
-    if (editor && referenced && previous.title && previous.title !== title && !shared) renameReferences(editor, previous.title, title);
+    if (editor && previous && previous.title && previous.title !== title && !shared) renameReferences(editor, previous.title, title, previous.kind === 'npc');
     setDraft(null); setError('');
     // A changed kind may have moved the item to the other tab.
     if (groupOf(draft.kind) !== group) onOpenItem(draft.id);
@@ -143,11 +143,14 @@ export default function InfoTab({ group, doc, editor, manuscript, openItem, onIt
         meta={[...(usedKinds.length > 1 ? [kindLabel(item.kind)] : []), ...item.tags.map(tag => `#${tag}`), ...(manuscript.names.has(item.title) || (item.kind === 'npc' && item.title && manuscript.mentions(item.title)) ? [] : ['本文に未登場'])]}/>)}</ul>
     {!own.length && !draft && <p className="panel-empty">登録すると、本文で<kbd>@</kbd>を押して参照できます。</p>}
     {!!own.length && !items.length && <p className="panel-empty" role="status">一致する{label}はありません。</p>}
-    {group === 'info' && manuscript.blocks.length > 0 && <details className="info-blocks-list"><summary>本文の枠<span>{manuscript.blocks.length}</span></summary>
-      <ul className="panel-list">{manuscript.blocks.map(block => <li key={block.pos} className="panel-row"><button type="button" className="panel-row-main" onClick={() => jump(block)}>
-        <span className="panel-title">{block.excerpt || '（空の枠）'}</span>
-        <small>{block.type === 'gmNote' ? 'GMメモ' : '共有情報'}{block.heading && `・${block.heading}`}</small>
-      </button></li>)}</ul>
-    </details>}
+    {group === 'info' && blockGroups.map(([type, name]) => {
+      const blocks = manuscript.blocks.filter(block => block.type === type);
+      return blocks.length > 0 && <details key={type} className="info-blocks-list" data-blocks={type}><summary>本文の{name}<span>{blocks.length}</span></summary>
+        <ul className="panel-list" aria-label={`本文の${name}`}>{blocks.map(block => <li key={block.pos} className="panel-row"><button type="button" className="panel-row-main" onClick={() => jump(block)}>
+          <span className="panel-title">{block.excerpt || '（空の枠）'}</span>
+          {block.heading && <small>{block.heading}</small>}
+        </button></li>)}</ul>
+      </details>;
+    })}
   </div>;
 }
