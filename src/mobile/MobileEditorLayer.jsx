@@ -3,23 +3,24 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Plus } from 'lucide-react';
+import { appendDialogue, focusSpeaker } from '../dialogue-commands.js';
 import { appendInfoBlock } from '../InfoBlocks.js';
 import { filterItems, findByTitle, kindLabel, normalizeLibrary, upsertItem } from '../library-model.mjs';
 import { closePicker, pickerKey } from '../library/picker.js';
 import { styleReference } from '../library/nodes.js';
-import { speakerNames } from '../library/manuscript.js';
+import { speakerSuggestions } from '../library/manuscript.js';
 import { uid } from '../model.mjs';
 import { afterComposition } from './composition.js';
 import Sheet from './Sheet.jsx';
 
 const composing = event => event.nativeEvent.isComposing || event.keyCode === 229;
-const blockNames = { blockquote: '共有情報', gmNote: 'GMメモ' };
+const blockNames = { blockquote: '共有情報', gmNote: 'GMメモ', dialogue: 'セリフ' };
 
-// Characters are written as ordinary text, everything else as a reference.
-function writeName(editor, from, to, name, kind) {
+// Writes a reference to the library; inside code, only the name.
+function writeName(editor, from, to, name) {
   editor.chain().focus().command(({ tr, state }) => {
     const marks = state.doc.resolve(from).marks().filter(mark => mark.type.name !== 'link' && mark.type.name !== 'code');
-    const content = kind === 'npc' || state.doc.resolve(from).parent.type.spec.code
+    const content = state.doc.resolve(from).parent.type.spec.code
       ? state.schema.text(name, marks) : state.schema.nodes.libraryRef.create({ name }, null, marks);
     tr.replaceWith(from, to, content).setMeta(pickerKey, 'close');
     return true;
@@ -76,19 +77,19 @@ function RecallSheet({ editor, library, onChange, onClose, host }) {
   const [query, setQuery] = useState('');
   const current = normalizeLibrary(library), title = query.trim();
   const items = filterItems(current.items.filter(item => item.title), { query });
-  function place(name, kind) {
+  function place(name) {
     const { to } = editor.state.selection;
     onClose();
-    writeName(editor, to, to, name, kind);
+    writeName(editor, to, to, name);
   }
   function create(kind) {
     onChange(upsertItem(library, { id: uid(), kind, title, body: '', tags: [] }));
-    place(title, kind);
+    place(title);
   }
   return <Sheet title="情報を呼び出す" host={host} onClose={onClose}>
     <input type="search" className="mobile-field" aria-label="呼び出す情報を検索" placeholder="名前・内容・タグで検索" value={query} onChange={event => setQuery(event.target.value)}/>
     <ul className="mobile-list">
-      {items.map(item => <li key={item.id}><button type="button" onClick={() => place(item.title, item.kind)}><span>{item.title}</span><small>{kindLabel(item.kind)}</small></button></li>)}
+      {items.map(item => <li key={item.id}><button type="button" onClick={() => place(item.title)}><span>{item.title}</span><small>{kindLabel(item.kind)}</small></button></li>)}
       {title && !findByTitle(library, title) && ['npc', 'info'].map(kind => <li key={kind}><button type="button" onClick={() => create(kind)}><span>「{title}」を新しく登録</span><small>{kindLabel(kind)}</small></button></li>)}
     </ul>
     {!current.items.length && !title && <p>まだ登録がありません。名前を入力すると登録できます。</p>}
@@ -160,7 +161,7 @@ function Dock({ editor, library, onChange }) {
       const name = item ? item.title : editor.state.doc.textBetween(from + 1, to).trim();
       if (!name) return;
       if (!item && !findByTitle(library, name)) onChange(upsertItem(library, { id: uid(), kind, title: name, body: '', tags: [] }));
-      writeName(editor, from, to, name, item ? item.kind : kind);
+      writeName(editor, from, to, name);
     });
   }
 
@@ -173,7 +174,10 @@ function Dock({ editor, library, onChange }) {
       {!items.length && !creations.length && <p>名前を続けて入力すると登録できます</p>}
       <button type="button" className="mobile-picker-close" onClick={() => closePicker(editor.view)}>閉じる</button>
     </div> : block ? <div ref={box} className="mobile-continue" onMouseDown={hold}>
-      <button type="button" aria-label={`別の${blockNames[block]}を続ける`} onClick={() => afterComposition(editor, () => { appendInfoBlock(editor.state, editor.view.dispatch); editor.view.focus(); })}><Plus size={18}/>続けて追加</button>
+      <button type="button" aria-label={block === 'dialogue' ? '次の人のセリフを続ける' : `別の${blockNames[block]}を続ける`} onClick={() => afterComposition(editor, () => {
+        if (block === 'dialogue') { editor.view.focus(); appendDialogue(editor.state, editor.view.dispatch); focusSpeaker(editor); return; }
+        appendInfoBlock(editor.state, editor.view.dispatch); editor.view.focus();
+      })}><Plus size={18}/>{block === 'dialogue' ? '次の人のセリフ' : '続けて追加'}</button>
     </div> : null}
   </div>;
 }
@@ -192,7 +196,7 @@ export default function MobileEditorLayer({ editor, doc, onChange, onOpenItem })
 
   useEffect(() => {
     const dom = editor.view.dom;
-    const chipOf = event => event.target.closest?.('.todo-pin, .library-ref:not(.npc)');
+    const chipOf = event => event.target.closest?.('.todo-pin, .library-ref');
     // Reading a chip should not bring up the keyboard.
     const show = next => { editor.view.dom.blur(); setSheet(next); };
     const press = event => { if (chipOf(event)) { event.preventDefault(); event.stopPropagation(); } };
@@ -213,10 +217,7 @@ export default function MobileEditorLayer({ editor, doc, onChange, onOpenItem })
     editor.storage.referencePicker.recall = () => show({ type: 'recall' });
     editor.storage.dialogue.touch = true;
     // Names offered in the speaker field of a line of dialogue.
-    editor.storage.dialogue.suggestions = except => [...new Set([
-      ...normalizeLibrary(latest.current.doc.library).items.filter(item => item.kind === 'npc' && item.title).map(item => item.title),
-      ...speakerNames(editor.state.doc, except)
-    ])];
+    editor.storage.dialogue.suggestions = except => speakerSuggestions(editor.state.doc, except, latest.current.doc.library);
     return () => {
       dom.removeEventListener('mousedown', press, true);
       dom.removeEventListener('click', click, true);

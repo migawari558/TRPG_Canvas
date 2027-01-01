@@ -19,9 +19,6 @@ export function speakerSuggestions(doc, except, library) {
   return [...names];
 }
 
-// Kept for the Android layer until it moves to speakerSuggestions.
-export const speakerNames = (doc, except) => speakerSuggestions(doc, except);
-
 export function collectManuscript(doc) {
   const todos = [], blocks = [], names = new Set(), speakers = new Set();
   let text = null;

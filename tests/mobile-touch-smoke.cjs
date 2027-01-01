@@ -122,13 +122,13 @@ app.whenReady().then(async () => {
     await capture('picker');
     await tap(byText('.mobile-picker [role=option]', '水城はるか'));
     await until(`!${q('.mobile-picker')}`);
-    assert.ok((await savedText()).includes('末尾水城はるか'), await savedText());
+    assert.ok((await savedText()).includes('末尾[[水城はるか]]'), await savedText());
     await type('と＠'); await compose('古い');
     await tap(byText('.mobile-picker [role=option]', '古い航海日誌'));
     await delay(400);
-    assert.ok((await savedText()).includes('末尾水城はるかと[[古い航海日誌]]'), await savedText());
+    assert.ok((await savedText()).includes('末尾[[水城はるか]]と[[古い航海日誌]]'), await savedText());
     // The chip opens its information in a sheet.
-    await tap(q('.library-ref'));
+    await tap(q('.library-ref:not(.npc)'));
     assert.ok(await js(`${named('参照の情報')}.textContent.includes('三日分がない')`));
     const escape = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...escape }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...escape }); await delay(200);
@@ -139,7 +139,7 @@ app.whenReady().then(async () => {
     await tap(byText('.mobile-format-grid button', '情報を呼び出す'));
     await tap(byText('.mobile-list button', '灯台守'));
     await delay(300);
-    assert.ok((await savedText()).includes('一行目灯台守'));
+    assert.ok((await savedText()).includes('一行目[[灯台守]]'));
 
     // Speaker names, offered while the field is composing.
     await caret('末尾'); await tap(named('セリフを追加'));
@@ -150,6 +150,15 @@ app.whenReady().then(async () => {
     await delay(400);
     await type('いらっしゃい');
     assert.ok((await savedText()).includes('"speaker":"水城はるか"'), await savedText());
+
+    // The next speaker goes straight on the next line.
+    await tap(named('次の人のセリフを続ける'));
+    await until(`document.activeElement===[...document.querySelectorAll('[aria-label="セリフの話者名"]')].at(-1) && document.activeElement.value===''`, 'next speaker');
+    await type('灯台守');
+    for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await delay(300); await type('待っていたよ');
+    const talk = (await saved()).content.content.filter(node => node.type === 'dialogue').slice(-2);
+    assert.deepEqual(talk.map(node => node.attrs.speaker), ['水城はるか', '灯台守'], JSON.stringify(talk));
 
     // 5. Another information block without a blank line.
     await caret('共有の内容');
