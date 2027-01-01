@@ -148,178 +148,67 @@ typography:
   metadata:
     fontSize: "12px"
 rounded:
-  mode: "7px"
   control: "8px"
   field: "10px"
   surface: "12px"
-  dialog: "20px"
+  sheet: "16px"
 spacing:
   compact: "4px"
   control: "8px"
-  row-gap: "10px"
   group: "12px"
   panel: "16px"
   section: "24px"
-  page: "32px"
 components:
-  button-primary:
-    backgroundColor: "{colors.mono-accent}"
-    textColor: "{colors.mono-on-accent}"
-    rounded: "{rounded.field}"
-    padding: "12px 16px"
+  top-bar:
     height: "52px"
-  button-secondary:
-    backgroundColor: "{colors.mono-paper}"
-    textColor: "{colors.mono-accent}"
-    rounded: "{rounded.field}"
-    padding: "12px 16px"
-    height: "52px"
-  search-field:
-    backgroundColor: "{colors.mono-paper}"
-    textColor: "{colors.mono-text}"
-    rounded: "{rounded.field}"
+  bottom-navigation:
     height: "48px"
+    icon: "20px"
+    label: "10.5px"
+    selected: "accent text and icon on a soft pill"
+  format-bar:
+    height: "52px"
+    button: "44px"
+  sheet:
+    rounded: "{rounded.sheet}"
+    title-row: "52px"
+    close: "48px"
   draft-row:
-    backgroundColor: "{colors.mono-paper}"
-    textColor: "{colors.mono-text}"
-    rounded: "{rounded.surface}"
-  selected-mode:
-    backgroundColor: "{colors.mono-accent}"
-    textColor: "{colors.mono-on-accent}"
-    rounded: "{rounded.mode}"
-    height: "48px"
-    padding: "4px 12px"
+    height: "60px"
+    separator: "hairline"
 ---
 
 # Design System: TRPG Canvas Android
 
 ## Overview
 
-**Creative North Star: "The Bound Manuscript and Structural Index"**
+**Creative North Star: "The manuscript first"**
 
-Android adapts the desktop structural index into a tonal, touch-first library and reading workspace. Paper holds the manuscript and document rows; tinted panels frame navigation and formatting. Japanese system UI lettering keeps operational controls familiar.
-
-This child system describes Android only. Nine semantic families retain desktop color relationships while navigation becomes a phone header, grouped modes and independent drawers. The manuscript stays geometrically stable as reading hides the header. Destructive color appears only in an intentional swipe reveal or confirmation.
-
-**Key Characteristics:**
-
-- Tonal navigation, readable paper and nine coordinated palettes.
-- Primary touch controls sized for Android.
-- Neutral draft rows with contained destructive reveal.
-- Independent outline and notes; keyboard-aware bottom formatting.
+The phone reads as the same product as the desktop: the same theme roles, heading underlines and block shapes, icon-led chrome and hairlines instead of boxes. It is not a shrunken desktop: every desktop popover has a touch counterpart.
 
 ## Colors
 
-Ten families share the desktop semantic relationships: forest green; Tahoe blue in light and dark; warm parchment; dark mauve midnight; monochrome; neutral black (ブラック / simple-black); black with gold (黒金 / obsidian-gold); pale sakura with deep rose (桜 / sakura); and deep teal with mint (深海 / ocean). Monochrome is the Android default. The first six families use overrides in mobile-themes.mjs. ブラック, 黒金, 桜 and 深海 inherit their palettes from ../themes.mjs. Frontmatter records the effective mobile values.
-
-### Primary
-
-- **Family ink:** actions, selected body/flow mode, linked metadata and focus.
-- **On-accent:** contrasting foreground on solid controls.
-
-### Secondary
-
-- **Error light / error dark** adjusts destructive confirmation text for theme brightness through shared isDarkTheme detection.
-- **Error reveal / on-error:** intentional swipe background and its white label, independent of the resting draft surface.
-
-### Neutral
-
-- **Workspace:** library and surrounding flow area.
-- **Paper:** manuscript, search, draft surfaces and flow preview.
-- **Panel:** tonal header, mode bar and bottom formatting.
-- **Text / muted:** reading and supporting metadata.
-- **Border / soft:** fine separation and contained interaction tints.
-- **Heading / quote / note:** document hierarchy and reading insets.
-
-### Named Rules
-
-**The Semantic Family Rule.** Swap the whole theme family together; paper, structural panels, text and selection keep distinct roles.
-
-**The Contained Destruction Rule.** Draft rows and delete icons stay neutral at rest. Red is reserved for the active swipe reveal and destructive confirmation.
-
-## Typography
-
-**UI Font:** system-ui, Meiryo, sans-serif.
-
-**Body Font:** inherited document body family; Android settings control manuscript size.
-
-**Character:** Clear Japanese operational lettering with a compact hierarchy. Strong titles establish structure without a separate display face.
-
-### Hierarchy
-
-- **Headline:** drawer, flow and dialog headings use the headline role; home uses library-title.
-- **Title:** draft titles use document-title and wrap; the editable scenario header truncates as needed.
-- **Body:** manuscript defaults to (14px), adjustable from (10px) to (24px), with the frontmatter line height. Document headings are semibold and use the theme heading role.
-- **Label:** search, settings and outline navigation commonly use the label role; compact mode and toolbar labels also use (12px) or (13px).
-- **Metadata:** draft and scene context use metadata; save state and flow summary include (11px) text.
+Ten families share the desktop semantic relationships. The first six use overrides in mobile-themes.mjs; ブラック, 黒金, 桜 and 深海 and custom themes inherit ../themes.mjs. Every text pairing used here stays at 4.5:1 or higher (checked by tests/mobile-touch-smoke.cjs). Red appears only for a sync error, a swipe reveal or a destructive confirmation.
 
 ## Layout
 
-The app is a vertical viewport-height workspace. Phone home actions stack above draft count, search and full-width rows. At (600px), actions share two columns, the library centers within an observed maximum width (760px), and manuscript side padding centers the reading area around (720px).
-
-Header minimum height is (60px), mode bar minimum height (64px). Primary buttons, modes, search clear controls, outline navigation and formatting use minimum targets (48 CSSpx). Home actions reach (52px); draft open surfaces reach (96px). Drawer close and save-state action controls also use the final minimum height (48px).
-
-Independent outline and notes drawers occupy the smaller of (92vw) and (384px). Outline depth adds indentation in steps (16px). Measured header, mode and save-state dimensions establish stable manuscript top padding. Reading hides header and metadata as overlays while the mode bar moves upward; document padding remains unchanged.
-
-Formatting stays inside the visual viewport, which resizes with the keyboard, and retains safe-area bottom padding. The read-only flow preview has final height clamp(220px, 32dvh, 320px), followed by a readable scene/information list.
+- **Editor:** one top bar (back, title, save status icon, 「…」), manuscript, format bar, bottom navigation. A scenario without a file shows a calm device icon with 端末のみ; alarming words are only for a failed draft save (保存エラー), a sync error (同期エラー) or a conflict.
+- **Bottom navigation:** 目次, 本文, プロット, 相関図, パネル (with the TODO count). Small to look at (48px, 20px icons, 10.5px labels, a soft pill behind the selected icon) while each item stays a full touch target. Hidden while the keyboard is open.
+- **Format bar:** 見出し, TODO, セリフ, 共有情報, GMメモ, 太字, undo, redo, 挿入. Undo, redo and 挿入 are pinned at the right; the rest scrolls sideways and fades at the edge while more is waiting. Everything else is in the 見出し and 挿入 sheets.
+- **Docked strip:** "@" names, or 「続けて追加」 inside a block, floats on the format bar without changing manuscript geometry.
+- **Home:** 新しいシナリオ (primary) and ファイルを開く side by side, the writing calendar, then compact draft rows.
+- **Sheets and drawers:** rounded top, title left, close right, no nested cards. From the bottom on phones; from 600px a 400px side panel (目次 from the left).
+- **Safe areas:** top bar, navigation, sheets and side edges add env(safe-area-inset-*).
 
 ## Elevation & Depth
 
-Thin borders and tonal surfaces provide normal hierarchy. Manuscript paper has no border or shadow. Drawers and confirmation sit over a translucent shade; only the formatting popover uses a diffuse shadow.
-
-### Shadow Vocabulary
-
-- **Formatting popover:** (0 6px 20px #0000001a).
-- **Drawer shade:** (#0006), a translucent scrim rather than a shadow.
-
-### Named Rules
-
-**The Stable Manuscript Rule.** Hide reading chrome by overlay transforms and clipping, without changing manuscript padding during the gesture.
-
-## Shapes
-
-Controls use softly rounded corners. Search and home actions use the field radius; draft rows, flow preview and format popovers share surface rounding. Confirmation uses the larger dialog radius. Drawers round exposed outer corners. Manuscript paper remains rectangular. Thin theme borders enclose neutral draft surfaces, replacing the former left stripe and exposed red backing.
-
-## Components
-
-### Buttons
-
-Touch-sized and operational. Home open uses solid family ink and its foreground; new-scenario uses paper, border and accent text. The selected mode uses a solid pair within a soft group. Button color transitions take (140ms ease-out), disabled under reduced motion. Visible focus uses an accent outline (2px), offset (2px).
-
-### Cards / Containers
-
-Draft rows have paper fill, a thin border and surface radius. Open and delete are separate controls; delete is muted at rest. Swiping translates the complete foreground and reveals red only while its offset is nonzero. A sufficient swipe or delete icon opens confirmation, which explains device-draft scope and distinguishes original files.
-
-Manuscript quotes and GM notes use tonal insets and rounded corners (8px); notes also carry a thin border. Ordinary paper remains flat.
-
-### Inputs / Fields
-
-Home and outline search share paper fill, thin borders, field radius and whole-field focus. Muted placeholders retain full opacity. Clear is a separate touch control. Home search matches title, system name and subtitle. Outline search retains ancestors and disables collapse controls while filtering.
-
-### Navigation
-
-A tonal phone header replaces the desktop rail. Outline, grouped body/flow modes and notes remain independent. Outline rows use rounded soft hover feedback and separate collapse and navigate controls. The reading surface continues behind hiding chrome.
-
-### Read-only flow
-
-The diagram supports zoom from (100%) to (300%) and two-direction scrolling. Below it, scene/information rows provide wrapping labels, parent-group context and body navigation for linked headings. Flow editing is absent on Android.
-
-### Bottom formatting
-
-Main buttons are square (48px), with active soft tints and accent text. Additional formats open above the toolbar. Notes formatting scrolls horizontally. Visual viewport resizing and safe-area padding keep tools above the keyboard. Toolbar interactions preserve the active editing selection.
+Hairlines and tonal surfaces only. Sheets sit over a translucent scrim; menus from the panel carry one soft shadow.
 
 ## Do's and Don'ts
 
-### Do:
-
-- **Do** preserve semantic theme roles in light and dark families.
-- **Do** use the observed 48px primary touch targets and retain readable document text.
-- **Do** keep home and outline search available, with ancestry retained in outline results.
-- **Do** keep bottom formatting within the resized visual viewport and respect safe-area padding.
-
-### Don't:
-
-- **Don't** copy the desktop navigation rail onto the phone.
-- **Don't** expose a red row background at rest or style the ordinary draft delete icon as a danger action.
-- **Don't** reflow the manuscript when the reading header hides.
-- **Don't** imply Android flow cards can be edited or that deleting a device draft deletes its source file.
+- **Do** keep 44px targets even where controls look small, and 16px text in fields.
+- **Do** commit a composition before changing the document, and keep the keyboard from covering the field in use.
+- **Do** close the newest sheet first with Back and Esc.
+- **Don't** copy the desktop rail or hover popovers onto the phone.
+- **Don't** reflow the manuscript when the top bar hides.
+- **Don't** imply プロット can be edited, or that deleting a device draft deletes its source file.

@@ -12,7 +12,7 @@ app.whenReady().then(async()=>{try{
  const js=async code=>{const result=await win.webContents.executeJavaScript(code,true);await delay(100);return result;};
  const label=text=>js(`document.querySelector('[aria-label=${JSON.stringify(text)}]').click()`);
  const capture=async name=>fs.writeFile(path.join(output,name),(await win.webContents.capturePage()).toPNG());
- await win.loadFile(path.resolve('.test-output/mobile-dist/index.html'));await delay(600);win.showInactive();
+ await win.loadFile(path.resolve(process.env.TEST_DIST || '.test-output/mobile-dist', 'index.html'));await delay(600);win.showInactive();
  const doc=sampleDocument();
  await js(`new Promise((resolve,reject)=>{const r=indexedDB.open('trpg-canvas-mobile',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('drafts','readwrite');tx.objectStore('drafts').put({key:'design-sample',doc:${JSON.stringify(doc)}});tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error)}})`);
  win.webContents.reload();await delay(700);
@@ -33,10 +33,10 @@ app.whenReady().then(async()=>{try{
  await js(`document.querySelector('.mobile-swipe-draft').dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerId:1,pointerType:'touch'}))`);
  assert.equal(await js(`document.querySelector('.mobile-swipe-delete').hidden`),true);
  await js(`document.querySelector('.mobile-document').click()`);
- const statusTouch=await js(`(()=>{const b=document.querySelector('.mobile-save-state > button');return{height:b.getBoundingClientRect().height,minHeight:getComputedStyle(b).minHeight}})()`);
+ const statusTouch=await js(`(()=>{const b=document.querySelector('.mobile-status');return{height:b.getBoundingClientRect().height,minHeight:getComputedStyle(b).minHeight}})()`);
  assert.ok(statusTouch.height>=47.9,JSON.stringify(statusTouch));
  await label('目次を開く');
- assert.ok(await js(`(()=>{const r=document.querySelector('.mobile-drawer-close').getBoundingClientRect();return r.width>=47.9&&r.height>=47.9})()`));
+ assert.ok(await js(`(()=>{const r=document.querySelector('.mobile-drawer .mobile-drawer-close').getBoundingClientRect();return r.width>=47.9&&r.height>=47.9})()`));
  await capture('outline.png');
  const search='目次を検索';
  await js(`(()=>{const input=document.querySelector('[aria-label="${search}"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'喫茶店');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
@@ -46,10 +46,10 @@ app.whenReady().then(async()=>{try{
  await capture('editor.png');
  for(const width of [360,412,768]){win.setContentSize(width,820);await delay(150);assert.ok(await js(`document.documentElement.scrollWidth<=innerWidth`));}
  win.setContentSize(412,820);
- await js(`document.querySelectorAll('.mobile-switchbar nav button')[1].click()`);
+ await js(`Array.from(document.querySelectorAll('.mobile-nav button')).find(button=>button.textContent==='プロット').click()`);
  assert.equal(await js(`document.querySelectorAll('.mobile-flow-scene').length`),doc.flow.nodes.filter(node=>node.type!=='sceneGroup').length);
  await capture('flow.png');
- await label('シナリオ一覧へ戻る');
+ await label('マイシナリオへ戻る');
  await label('スマホの設定');
  await js(`(()=>{const s=document.querySelector('[aria-label="スマホ配色テーマ"]');s.value='midnight';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
  await label('設定を閉じる');

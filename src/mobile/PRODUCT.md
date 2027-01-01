@@ -12,11 +12,18 @@ Japanese-speaking scenario authors who read and edit desktop-compatible TRPG sce
 
 ## Product Purpose
 
-Write locally, open and save scenario files through Android document providers, navigate headings and inspect the scene flow.
+Write on the phone with the same material as the desktop: manuscript, TODO pins, NPC and information library, notes and the relationship map, saved locally and to Android document providers.
 
 ## Capabilities and Constraints
 
-Capacitor wraps a React WebView. Keep automatic draft saving, external-file synchronization and conflicts, keyboard viewport handling, independent outline and notes, and manuscript geometry while the header hides on scroll. Flow is read-only on Android. Nine built-in themes and author-selected text size remain available.
+Capacitor wraps a React WebView. Keep automatic draft saving, external-file synchronization and conflicts, keyboard viewport handling, and manuscript geometry while the top bar hides on scroll. Nine built-in themes, custom themes and author-selected text size remain available.
+
+- TODO pins and references are edited through bottom sheets; the saved file keeps them as plain text so older releases can open it.
+- Android keyboards are almost always composing: suggestions follow the composed text and apply only on tap, after the composition has been committed as typed.
+- The relationship map is editable by touch. プロット is read only.
+- 書き心地 offers only paragraph focus and block entrance. The drawn caret, key sound and typewriter scrolling belong to the OS keyboard.
+- The writing record (calendar and today's count) is per device.
+- Android Back and Esc close the topmost sheet first, then return to 本文, then home.
 
 ## Brand Commitments
 
@@ -24,11 +31,11 @@ Adapt the desktop's structural index direction and semantic palettes to Android:
 
 ## Current User Request
 
-Refresh Android similarly to the desktop trial. Fix the home screen's red deletion background leaking around document rows. The red deletion area appears only during a swipe; an explicit neutral delete control opens confirmation. Original source files must not be deleted by removing a device draft.
+2027-01-01: bring the new desktop features to Android, touch first, and redesign the whole Android UI so it reads as the same product as the redesigned desktop: simple, calm, icon-led, with a small bottom navigation. Deleting a device draft never deletes the original file.
 
 ## Development Constraints
 
-Work on codex/android-design-refresh, isolated from unfinished desktop and flow work. Do not merge or release without a subsequent user request. Native verification uses an Android emulator; screenshots identify simulator evidence rather than physical hardware.
+Do not merge or release without a subsequent user request. Native verification needs an Android emulator or device; screenshots from Electron identify simulator evidence.
 
 ## Shared Theme Extension
 

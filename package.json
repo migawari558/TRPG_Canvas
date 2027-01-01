@@ -43,10 +43,13 @@
     "test:design": "electron tests/design-smoke.cjs",
     "test:info-blocks": "electron tests/info-blocks-smoke.cjs",
     "test:library": "electron tests/library-smoke.cjs",
+    "test:library-mobile": "vite build --mode mobile --outDir .test-output/mobile-dist && electron tests/library-mobile-smoke.cjs",
     "test:plot-window": "electron tests/plot-window-smoke.cjs",
     "test:relations": "electron tests/relations-smoke.cjs",
     "test:typing": "electron tests/typing-smoke.cjs",
-    "test:home": "electron tests/home-smoke.cjs"
+    "test:home": "electron tests/home-smoke.cjs",
+    "test:mobile-touch": "vite build --mode mobile --outDir .test-output/mobile-dist && electron tests/mobile-touch-smoke.cjs",
+    "test:mobile-safety": "vite build --mode mobile --outDir .test-output/mobile-dist && electron tests/mobile-safety-smoke.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.10",

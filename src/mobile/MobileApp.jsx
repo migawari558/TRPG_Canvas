@@ -2,16 +2,30 @@ import ScenarioBrandMark from '../ScenarioBrandMark.jsx';
 import { mobileTheme, mobileThemeVariables } from './mobile-themes.mjs';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { ArrowLeft, FileText, List, StickyNote, FolderOpen, Plus, Save, Settings2, ChevronDown, X, Search } from 'lucide-react';
+import { ArrowLeft, FileText, List, FolderOpen, Plus, Save, Settings2, X, Search, Ellipsis, Info, PanelBottom, Workflow, Users } from 'lucide-react';
 import ScenarioEditor, { serializeEditorMarkdown } from '../Editor.jsx';
-import WritingNotes from '../WritingNotes.jsx';
+import WritingCalendar from '../typing/WritingCalendar.jsx';
+import SidePanel from '../library/SidePanel.jsx';
+import RelationMap from '../relations/RelationMap.jsx';
+import { collectManuscript } from '../library/manuscript.js';
+import { flushDaily } from '../typing/dailyStore.js';
+import Sheet from './Sheet.jsx';
+import MobileSettings from './MobileSettings.jsx';
+import { SaveButton, SaveSheet } from './SaveStatus.jsx';
+import { closeTopLayer, useBack } from './back.js';
 import SwipeDraft from './SwipeDraft.jsx';
 import MobileOutline from './MobileOutline.jsx';
 import { newDocument, outline } from '../model.mjs';
+import { encodeContent } from '../inline-tokens.mjs';
 import MobileFlow from './MobileFlow.jsx';
-import { getThemes, getTheme, readPreference, isDarkTheme } from '../themes.mjs';
+import { getTheme, readPreference, isDarkTheme } from '../themes.mjs';
 import { ScenarioFiles, draftStore, parseScenario, scenarioFileName } from './files.mjs';
 import { synchronizeDraft } from './sync.mjs';
+
+// An unsaved NPC or 情報 form follows its scenario into a conflict copy.
+function keepFormDrafts(from,to){
+  for(const group of ['npc','info'])try{const value=localStorage.getItem(`trpg-library-draft-${from}-${group}`);if(value)localStorage.setItem(`trpg-library-draft-${to}-${group}`,value);}catch{}
+}
 
 export default function MobileApp() {
   const [entries, setEntries] = useState([]), [entry, setEntry] = useState(null), [tab, setTab] = useState('editor');
@@ -19,9 +33,14 @@ export default function MobileApp() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [saveDetailsOpen, setSaveDetailsOpen] = useState(false);
-  const [update,setUpdate]=useState(null);
+  const [menuOpen,setMenuOpen]=useState(false);
+  const [panelTab,setPanelTab]=useState('notes'),[openItem,setOpenItem]=useState(null),[panelRevision,setPanelRevision]=useState(0);
+  const [instance,setInstance]=useState(null),[todoCount,setTodoCount]=useState(0),[editing,setEditing]=useState(false);
   const [filePending,setFilePending]=useState(false);
   const [syncState,setSyncState]=useState('idle');
+  const [draftFailed,setDraftFailed]=useState(false);
+  // One per opening: everything bound to a document is rebuilt, even when the same file is opened again.
+  const [session,setSession]=useState(0),sessionRef=useRef(0),composingIn=useRef(null);
   const syncRunning=useRef(null),syncTimer=useRef(null),lastEdit=useRef(0),syncRef=useRef(null);
   const [design, setDesign] = useState(() => { const value=readPreference('trpg-mobile-design',{}); return {theme:getTheme(value?.theme||'mono').id,fontSize:Math.max(10,Math.min(24,value?.defaultsVersion===2?(Number(value?.fontSize)||14):14))}; });
   const [deleteTarget,setDeleteTarget]=useState(null);
@@ -52,18 +71,12 @@ export default function MobileApp() {
   useLayoutEffect(()=>{
     if(!entry||tab!=='editor')return;
     const element=root.current;
-    const header=element.querySelector(':scope > .mobile-header'),switchbar=element.querySelector(':scope > .mobile-switchbar'),state=element.querySelector('.mobile-save-state');
-    function measure(){
-      const headerHeight=header?.offsetHeight||0,switchHeight=switchbar?.offsetHeight||0,stateHeight=state?.offsetHeight||0;
-      element.style.setProperty('--mobile-header-height',`${headerHeight}px`);
-      element.style.setProperty('--mobile-switch-height',`${switchHeight}px`);
-      element.style.setProperty('--mobile-meta-top',`${headerHeight+switchHeight}px`);
-      element.style.setProperty('--mobile-content-top',`${headerHeight+switchHeight+stateHeight}px`);
-    }
+    const header=element.querySelector(':scope > .mobile-header');
+    function measure(){element.style.setProperty('--mobile-content-top',`${header?.offsetHeight||0}px`);}
     const observer=new ResizeObserver(measure);
-    [header,switchbar,state].filter(Boolean).forEach(node=>observer.observe(node));measure();
+    if(header)observer.observe(header);measure();
     return()=>observer.disconnect();
-  },[entry?.key,!!entry?.uri,tab]);
+  },[entry?.key,tab]);
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false), [headings, setHeadings] = useState([]);
   const current = useRef(null), editor = useRef(null), version = useRef(0), saved = useRef(0), timer = useRef(null), input = useRef(null), saving = useRef(Promise.resolve());
   const native = Capacitor.getPlatform() === 'android';
@@ -75,19 +88,50 @@ export default function MobileApp() {
     window.addEventListener('resize', resize);
     return () => { window.visualViewport?.removeEventListener('resize', resize); window.removeEventListener('resize', resize); };
   }, []);
+  // Android resizes the window for its keyboard: a focused field and a much lower view mean it is up.
+  const full = useRef({ width: 0, height: 0 });
+  // A clearly different width is a rotation or a new window: measure again.
+  if (Math.abs(window.innerWidth - full.current.width) > 40) full.current = { width: window.innerWidth, height: viewportHeight };
+  else if (viewportHeight > full.current.height) full.current = { ...full.current, height: viewportHeight };
+  const keyboard = editing && full.current.height - viewportHeight > 120;
+  useEffect(() => {
+    const check = () => setEditing(!!document.activeElement?.matches('textarea,[contenteditable="true"],input:not([type=checkbox]):not([type=range]):not([type=file])'));
+    const later = () => setTimeout(check, 0);
+    document.addEventListener('focusin', check); document.addEventListener('focusout', later);
+    return () => { document.removeEventListener('focusin', check); document.removeEventListener('focusout', later); };
+  }, []);
+  // The keyboard must not cover the field being edited.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const field = document.activeElement;
+      if (!field?.closest('.mobile-app')) return;
+      if (editor.current && field === editor.current.view.dom) editor.current.commands.scrollIntoView();
+      else if (field.matches('input,textarea,[contenteditable="true"]')) field.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [viewportHeight]);
+  const countTodos = value => setTodoCount(value && !value.isDestroyed ? collectManuscript(value.state.doc).todos.length : 0);
   const refresh = async () => setEntries((await draftStore('list')).sort((a,b) => b.doc.updatedAt.localeCompare(a.doc.updatedAt)));
   useEffect(() => { refresh().catch(error => setMessage(error.message)); }, []);
   function snapshot() {
     const value = current.current;
     if (!value) return null;
-    return { ...value, doc: { ...value.doc, ...(editor.current && !editor.current.isDestroyed ? { content: editor.current.getJSON(), markdown: serializeEditorMarkdown(editor.current) } : {}) } };
+    return { ...value, doc: { ...value.doc, ...(editor.current && !editor.current.isDestroyed ? { content: encodeContent(editor.current.getJSON()), markdown: serializeEditorMarkdown(editor.current) } : {}) } };
   }
   async function localSave() {
     clearTimeout(timer.current);
-    const value = snapshot(), revision = version.current;
-    if (!value) return;
-    saving.current = saving.current.catch(() => {}).then(() => draftStore('put', value));
-    await saving.current;
+    const revision = version.current;
+    let value;
+    try {
+      // With the text on screen but out of reach, nothing must look saved.
+      if (current.current && root.current?.querySelector('.mobile-body .ProseMirror') && (!editor.current || editor.current.isDestroyed)) throw new Error('本文を読み取れません。シナリオを開き直してください');
+      value = snapshot();
+      if (!value) return;
+      saving.current = saving.current.catch(() => {}).then(() => draftStore('put', value));
+      await saving.current;
+    } catch (error) { setDraftFailed(true); throw error; }
+    setDraftFailed(false);
+    countTodos(editor.current);
     if (current.current?.key === value.key) { saved.current = revision; setDirty(version.current !== revision); }
     return value;
   }
@@ -111,16 +155,19 @@ export default function MobileApp() {
       if(!force&&(Date.now()-lastEdit.current<600||editor.current?.view.composing))return;
       setSyncState('syncing');
       try{
-        const startVersion=version.current,value=await localSave();
+        const opened=sessionRef.current,startVersion=version.current,value=await localSave();
         if(!value)return;
-        const result=await synchronizeDraft(value,{read:options=>ScenarioFiles.readFile(options),write:options=>ScenarioFiles.write(options),parse:parseScenario,canApply:()=>current.current?.key===value.key&&version.current===startVersion});
+        const result=await synchronizeDraft(value,{read:options=>ScenarioFiles.readFile(options),write:options=>ScenarioFiles.write(options),parse:parseScenario,canApply:()=>sessionRef.current===opened&&current.current?.key===value.key&&version.current===startVersion&&!isComposing()});
         if(result.action==='postponed')return;
-        if(current.current?.key!==value.key)return;
+        if(sessionRef.current!==opened||current.current?.key!==value.key)return;
+        // Everything on screen is about to be replaced: take what is still being typed.
+        if(result.copy){flushFields();keepFormDrafts(value.doc.id,result.entry.doc.id);}
         let next=result.entry;
         if(version.current!==startVersion){const latest=snapshot().doc;next={...next,doc:result.action==='conflict'?{...latest,id:next.doc.id,title:next.doc.title}:latest};}
         // Persist the backup first, then update the cached external original.
         if(result.copy)await draftStore('put',next);
         if(result.original)await draftStore('put',result.original);
+        if(result.copy)flushFields();
         if(version.current!==startVersion){const latest=snapshot().doc;next={...next,doc:result.action==='conflict'?{...latest,id:next.doc.id,title:next.doc.title}:latest};}
         current.current=next;setEntry(next);setFilePending(!next.uri||JSON.stringify(next.doc)!==next.baseText);
         saving.current=saving.current.catch(()=>{}).then(()=>draftStore('put',next));await saving.current;
@@ -137,7 +184,10 @@ export default function MobileApp() {
   }
   syncRef.current=synchronize;
   useEffect(()=>()=>clearTimeout(syncTimer.current),[]);
-  async function flushCurrent(){await syncRunning.current;await localSave();if(native&&current.current?.uri)await synchronize(true,current.current.key);}
+  const isComposing=()=>!!composingIn.current?.isConnected&&!!document.activeElement?.contains(composingIn.current);
+  // Also keeps what is still being typed in a sheet or on the map.
+  function flushFields(){if(current.current)window.dispatchEvent(new Event('trpg-flush-drafts'));flushDaily();}
+  async function flushCurrent(){flushFields();await syncRunning.current;await localSave();if(native&&current.current?.uri)await synchronize(true,current.current.key);}
   useEffect(() => {
     const hide = () => { if (document.visibilityState === 'hidden') flushCurrent().catch(() => {}); else syncRef.current?.(); };
     document.addEventListener('visibilitychange', hide);
@@ -146,19 +196,30 @@ export default function MobileApp() {
   async function run(action) { setBusy(true); setMessage(''); try { await action(); } catch(error) { setMessage(error.message); } finally { setBusy(false); } }
   async function open(value,fresh=false) {
     await flushCurrent();
+    let seen=version.current;
     if(!fresh)value=(await draftStore('get',value.key))||value;
     if(native&&value.uri){
       try{
         const result=await synchronizeDraft(value,{read:options=>ScenarioFiles.readFile(options),write:options=>ScenarioFiles.write(options),parse:parseScenario,mode:'open'});
-        if(result.copy)await draftStore('put',result.copy);
+        if(result.copy){await draftStore('put',result.copy);keepFormDrafts(value.doc.id,result.copy.doc.id);}
         if(result.original)await draftStore('put',result.original);
         value=result.entry;
         if(result.copy)setMessage('元ファイルの変更を検知したため、未反映の下書きを競合コピーとして保護しました。');
       }catch(error){setMessage(`元ファイルを読み込めないため端末の下書きを開きます: ${error.message}`);}
     }
     await draftStore('put',value);
-    current.current=value;version.current=saved.current=0;editor.current=null;
-    setEntry(value);setDirty(false);setSyncState('idle');setTab('editor');setDrawer(null);setReading(false);lastScroll.current=0;setHeadings(outline(value.doc.content));
+    // Typing goes on while the file is read: keep it, and let it win over what was just read.
+    for(;;){
+      await syncRunning.current;
+      flushFields();
+      if(!current.current||version.current===seen)break;
+      seen=version.current;
+      const kept=await localSave();
+      if(kept?.key===value.key)return;
+    }
+    clearTimeout(timer.current);
+    current.current=value;version.current=saved.current=0;editor.current=null;setSession(++sessionRef.current);setDraftFailed(false);
+    setEntry(value);setDirty(false);setSyncState('idle');setTab('editor');setDrawer(null);setPanelTab('notes');setOpenItem(null);setTodoCount(0);setSettingsOpen(false);setReading(false);lastScroll.current=0;setHeadings(outline(value.doc.content));
     setFilePending(!value.uri||value.baseText!==JSON.stringify(value.doc));
   }
   async function pick() {
@@ -173,6 +234,7 @@ export default function MobileApp() {
     await open(value,true);
   }
   async function saveFile() {
+    flushFields();
     await syncRunning.current;
     const value = await localSave();
     const writingVersion=version.current;
@@ -189,42 +251,67 @@ export default function MobileApp() {
     requestAnimationFrame(() => { const instance=editor.current; if(!instance || instance.isDestroyed)return; const target=outline(instance.getJSON()).find(h=>h.id===item.id); if(!target)return; instance.commands.setTextSelection(target.pos+1); instance.view.dom.children[target.index]?.scrollIntoView({block:'start'}); });
   }
   const doc=entry?.doc;
-  return <div ref={root} className={`mobile-app ${!entry?'mobile-home':''} ${entry&&tab==='editor'?'mobile-editor-open':''} ${reading && entry && tab==='editor' ? 'mobile-reading' : ''}`} data-theme={design.theme} style={{...mobileThemeVariables(design.theme),height:viewportHeight,'--editor-font-size':`${design.fontSize}px`,colorScheme:isDarkTheme(design.theme)?'dark':'light'}} onScrollCapture={trackScroll} onMouseDown={event=>{if(event.target.closest('.editor-toolbar button, .editor-toolbar summary'))event.preventDefault();}}>
+  async function goHome() { await flushCurrent(); current.current = null; editor.current = null; setEntry(null); setDrawer(null); await refresh(); }
+  function showEditor() { setDrawer(null); setTab('editor'); setReading(false); }
+  function showMode(id) { if (id !== 'editor') editor.current?.view.dom.blur(); setTab(id); setDrawer(null); setReading(false); }
+  function openPanel() { editor.current?.view.dom.blur(); setPanelRevision(value => value + 1); setDrawer('panel'); }
+  function openPanelItem(id) { setOpenItem({ id }); openPanel(); }
+  function openOutline() { if (editor.current) setHeadings(outline(editor.current.getJSON())); editor.current?.view.dom.blur(); setDrawer('outline'); }
+  useBack(!!drawer, () => setDrawer(null));
+  // Android's Back button (see MainActivity) and Esc: sheets first, then 本文, then home.
+  const back = useRef();
+  back.current = () => {
+    if (closeTopLayer()) return true;
+    if (!current.current) return false;
+    if (tab !== 'editor') showMode('editor'); else run(goHome);
+    return true;
+  };
+  useEffect(() => {
+    window.trpgBack = () => back.current();
+    const escape = event => { if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && closeTopLayer()) event.preventDefault(); };
+    window.addEventListener('keydown', escape);
+    return () => { delete window.trpgBack; window.removeEventListener('keydown', escape); };
+  }, []);
+  return <div ref={root} className={`mobile-app ${!entry?'mobile-home':''} ${entry&&tab==='editor'?'mobile-editor-open':''} ${keyboard?'mobile-typing':''} ${reading && entry && tab==='editor' ? 'mobile-reading' : ''}`} data-theme={design.theme} style={{...mobileThemeVariables(design.theme),height:viewportHeight,'--editor-font-size':`${design.fontSize}px`,colorScheme:isDarkTheme(design.theme)?'dark':'light'}} onScrollCapture={trackScroll} onCompositionStartCapture={event=>{composingIn.current=event.target;}} onCompositionEndCapture={()=>{composingIn.current=null;}} onMouseDown={event=>{if(event.target.closest('.editor-toolbar button, .editor-toolbar summary, .mobile-format-shade'))event.preventDefault();}}>
     <header className="mobile-header">
       {entry ? <>
-        <button aria-label="シナリオ一覧へ戻る" disabled={busy} onClick={() => run(async () => { await flushCurrent(); current.current = null; editor.current = null; setEntry(null); await refresh(); })}><ArrowLeft size={20}/></button>
+        <button aria-label="マイシナリオへ戻る" disabled={busy} onClick={() => run(goHome)}><ArrowLeft size={20}/></button>
         <input className="mobile-title" aria-label="シナリオタイトル" value={doc.title} placeholder="無題のシナリオ" onChange={event => changed({ title: event.target.value })}/>
-        <button aria-label="シナリオ情報を編集" title="シナリオ情報" onClick={() => setInfoOpen(true)}><Settings2 size={18}/></button>
-        <button disabled={busy} aria-label="元ファイルに保存" onClick={() => run(saveFile)}><Save size={20}/></button>
-      </> : <><ScenarioBrandMark className="mobile-brand-mark"/><strong>マイシナリオ</strong><button className="mobile-settings-open" aria-label="スマホの設定" onClick={() => setSettingsOpen(true)}><Settings2 size={18}/><span>設定</span></button></>}
+        <SaveButton entry={entry} syncState={syncState} filePending={filePending} dirty={dirty} failed={draftFailed} onClick={() => setSaveDetailsOpen(true)}/>
+        <button aria-label="その他のメニュー" title="メニュー" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Ellipsis size={20}/></button>
+      </> : <><ScenarioBrandMark className="mobile-brand-mark"/><strong>マイシナリオ</strong><button className="mobile-settings-open" aria-label="スマホの設定" title="設定" onClick={() => setSettingsOpen(true)}><Settings2 size={20}/></button></>}
     </header>
-    {deleteTarget && <div className="mobile-drawer-shade" onClick={()=>setDeleteTarget(null)}><aside className="mobile-delete-dialog" role="dialog" aria-modal="true" aria-label="端末の下書きを削除" onClick={event=>event.stopPropagation()}><h2>下書きを削除しますか？</h2><p>「{deleteTarget.doc.title}」の端末内の下書きを削除します。Driveなどの元ファイルは削除しません。未反映の変更は失われます。</p><button disabled={busy} onClick={()=>setDeleteTarget(null)}>キャンセル</button><button className="mobile-danger" disabled={busy} onClick={()=>run(async()=>{await syncRunning.current;await draftStore('delete',deleteTarget.key);setDeleteTarget(null);await refresh();setMessage('下書きを削除しました');})}>下書きを削除</button></aside></div>}
-    {settingsOpen && <div className="mobile-drawer-shade" onClick={()=>setSettingsOpen(false)}><aside className="mobile-drawer notes mobile-settings" role="dialog" aria-modal="true" aria-label="スマホの設定" onClick={event=>event.stopPropagation()}><button className="mobile-drawer-close" aria-label="設定を閉じる" onClick={()=>setSettingsOpen(false)}><X size={20}/></button><section className="mobile-panel"><h1>設定</h1><h2>デザイン</h2><label className="mobile-setting">本文サイズ <output>{design.fontSize}px</output><input aria-label="スマホ本文サイズ" type="range" min="10" max="24" step="1" value={design.fontSize} onChange={event=>setDesign({...design,fontSize:Number(event.target.value)})}/></label><label className="mobile-setting">配色テーマ<select aria-label="スマホ配色テーマ" value={design.theme} onChange={event=>setDesign({...design,theme:event.target.value})}>{getThemes().map(theme=><option key={theme.id} value={theme.id}>{theme.name}</option>)}</select></label><div className="mobile-design-sample" style={{fontSize:design.fontSize}}>霧の向こうに、物語がある。<br/>探索者たちは灯台へ向かう。</div><h2>保存先</h2><p><strong>自動保存：この端末</strong><br/>本文・メモの下書きを端末内に保存します。</p><p><strong>ファイル保存：Drive・端末など</strong><br/>連携済みのファイルは入力後に自動保存し、保存時に競合を確認し、元ファイルの変更はシナリオを開き直した時に読み込みます。新規シナリオは右上のボタンで初回の保存先を選びます。</p><button className="mobile-primary" disabled={busy} onClick={()=>run(async()=>{setSettingsOpen(false);await pick();})}><FolderOpen size={17}/>保存先のファイルを開く</button><p>Driveアプリへログインし、ファイル選択画面でDriveを選んでください。固定の同期フォルダは使用しません。</p><button onClick={()=>setDesign({theme:'mono',fontSize:14})}>表示設定を初期値に戻す</button><h2>アプリの更新</h2><button className="mobile-primary" disabled={busy} onClick={()=>run(async()=>{if(!native){setUpdate({unreleased:true});return;}setUpdate(await ScenarioFiles.checkUpdate());})}>更新を確認</button>{update && <p>{update.unreleased?'Android正式版はまだ公開されていません。試作APKはGitHub Actionsから取得してください。':update.available?`新しいAndroid版 ${update.latest} があります。`:`現在のAndroid版 ${update.installed} は最新版です。`}</p>}{update?.available && <button className="mobile-primary" onClick={()=>run(()=>ScenarioFiles.openReleases())}>更新APKの配布ページを開く</button>}<p>正式版はAPKをダウンロード後、Androidの案内に従って上書きインストールします。</p></section></aside></div>}
-    {entry && <div className="mobile-switchbar"><button className="mobile-pill" aria-label="目次を開く" aria-expanded={drawer==='outline'} onClick={()=>{if(editor.current)setHeadings(outline(editor.current.getJSON()));setDrawer(drawer==='outline'?null:'outline');}}><List size={18}/><span>目次</span></button><nav aria-label="スマホ編集モード">{[['editor','本文'],['flow','フロー']].map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>{setTab(id);setDrawer(null);}}>{label}</button>)}</nav><button className="mobile-pill" aria-label="執筆メモを開く" aria-expanded={drawer==='notes'} onClick={()=>setDrawer(drawer==='notes'?null:'notes')}><StickyNote size={18}/><span>メモ</span></button></div>}
+    {deleteTarget && <Sheet title="下書きを削除しますか？" label="端末の下書きを削除" closeLabel="削除の確認を閉じる" className="mobile-delete-dialog" onClose={()=>setDeleteTarget(null)}><p>「{deleteTarget.doc.title}」の端末内の下書きを削除します。Driveなどの元ファイルは削除しません。未反映の変更は失われます。</p><div className="mobile-sheet-actions"><span/><button disabled={busy} onClick={()=>setDeleteTarget(null)}>キャンセル</button><button className="mobile-danger" disabled={busy} onClick={()=>run(async()=>{await syncRunning.current;await draftStore('delete',deleteTarget.key);setDeleteTarget(null);await refresh();setMessage('下書きを削除しました');})}>下書きを削除</button></div></Sheet>}
     {message && <div className="mobile-message" role="status">{message}<button aria-label="通知を閉じる" onClick={()=>setMessage('')}><X size={16}/></button></div>}
-    {!entry ? <main className="mobile-library"><div className="mobile-home-actions"><button className="mobile-primary" disabled={busy} onClick={()=>run(pick)}><FolderOpen size={19}/>ファイルを開く</button><button className="mobile-secondary" disabled={busy} onClick={()=>run(async()=>{const doc=newDocument(); const value={key:crypto.randomUUID(),doc};await draftStore('put',value);await open(value);})}><Plus size={18}/>新しいシナリオ</button></div><div className="mobile-library-heading"><h2>端末の下書き</h2><span>{entries.length}</span></div>{!!entries.length&&<div className="mobile-draft-search"><Search size={18}/><input type="search" aria-label="下書きを検索" placeholder="シナリオを検索" value={draftQuery} onChange={event=>setDraftQuery(event.target.value)}/>{draftQuery&&<button aria-label="下書き検索をクリア" onClick={()=>setDraftQuery('')}><X size={18}/></button>}</div>}{filteredEntries.map(value=><SwipeDraft key={value.key} value={value} onOpen={()=>run(()=>open(value))} onDelete={()=>setDeleteTarget(value)}/>)}{!entries.length&&<div className="mobile-library-empty"><FileText size={32}/><p>まだ下書きはありません</p><small>ファイルを開くか、新しいシナリオを作成してください。</small></div>}{!!entries.length&&!filteredEntries.length&&<p role="status">一致する下書きがありません。</p>}</main> : <>
-      <div className="mobile-save-state">
-        <span>{dirty ? '端末に保存中…' : '端末に保存済み'}</span>
-        <button aria-label="保存状況を表示" onClick={() => setSaveDetailsOpen(true)}>
-          {syncState === 'syncing' ? 'ファイル同期中' : syncState === 'error' ? '同期を再試行' : !entry.uri ? '保存先を選択' : filePending ? 'ファイル保存待ち' : 'ファイルに保存済み'}<ChevronDown size={14}/>
-        </button>
-      </div>
-      {saveDetailsOpen && <div className="mobile-drawer-shade" onClick={() => setSaveDetailsOpen(false)}>
-        <aside className="mobile-drawer notes mobile-settings" role="dialog" aria-modal="true" aria-label="保存状況" onClick={event => event.stopPropagation()}>
-          <div className="mobile-panel-title mobile-dialog-title"><h1>保存状況</h1><button className="mobile-drawer-close" aria-label="保存状況を閉じる" onClick={() => setSaveDetailsOpen(false)}><X size={20}/></button></div>
-          <section className="mobile-panel">
-            <h2>この端末</h2><p>{dirty ? '下書きを保存しています' : '下書きを保存済みです'}</p>
-            <h2>元ファイル</h2>
-            {entry.uri ? <><p>{entry.name || '連携ファイル'}{entry.provider && <><br/>{entry.provider}</>}</p><p>{syncState === 'syncing' ? '元ファイルと同期しています' : syncState === 'error' ? '同期を再試行します。下書きはこの端末に保持しています。' : filePending ? '元ファイルへの自動保存を待っています' : '元ファイルに保存済みです。Driveなどのクラウドへの反映には時間がかかることがあります。'}</p></> : <p>初回は保存先を選択してください。Driveや端末のファイルへ保存できます。</p>}
-            <button className="mobile-primary" disabled={busy} onClick={() => run(async () => { await saveFile(); setSaveDetailsOpen(false); })}><Save size={18}/>{entry.uri ? '元ファイルに保存' : '保存先を選んで保存'}</button>
-          </section>
-        </aside>
-      </div>}
-      <section className={`mobile-body ${tab==='editor'?'':'hidden'}`}><ScenarioEditor compactToolbar key={entry.key} doc={doc} onChange={changed} onEdit={()=>changed()} onReady={instance=>{editor.current=instance;if(instance)setHeadings(outline(instance.getJSON()));}}/></section>
-      {infoOpen && <div className="mobile-drawer-shade" onClick={()=>setInfoOpen(false)}><aside className="mobile-drawer notes mobile-settings" role="dialog" aria-modal="true" aria-label="シナリオ情報" onClick={event=>event.stopPropagation()}><button className="mobile-drawer-close" aria-label="シナリオ情報を閉じる" onClick={()=>setInfoOpen(false)}><X size={20}/></button><section className="mobile-panel"><h1>シナリオ情報</h1>{[['title','シナリオ名'],['systemName','システム名'],['subtitle','シナリオの説明']].map(([key,label])=><label className="mobile-setting" key={key}>{label}<input type="text" aria-label={label} value={doc[key]||''} maxLength={key==='systemName'?80:200} onChange={event=>changed({[key]:event.target.value})}/></label>)}<p>変更は端末に自動保存します。Driveに連携済みなら元ファイルへ自動保存します。</p></section></aside></div>}
-      {drawer && <div className={`mobile-drawer-shade ${drawer==='notes'?'notes-shade':''}`} onClick={()=>setDrawer(null)}><aside className={`mobile-drawer ${drawer}`} role="dialog" aria-modal="true" aria-label={drawer==='outline'?'目次':'執筆メモ'} onClick={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==='Escape')setDrawer(null);}}>{drawer==='outline'?<MobileOutline headings={headings} onNavigate={navigate} headerAction={<button className="mobile-drawer-close" aria-label="パネルを閉じる" onClick={()=>setDrawer(null)}><X size={20}/></button>}/>:<WritingNotes value={doc.writingNotes||''} onChange={writingNotes=>changed({writingNotes})} width={320} onWidth={()=>{}} headerAction={<button className="mobile-drawer-close" aria-label="パネルを閉じる" onClick={()=>setDrawer(null)}><X size={20}/></button>}/>}</aside></div>}
-      {tab === 'flow' && <MobileFlow key={entry.key} doc={doc} headings={headings} theme={design.theme} onNavigate={navigate}/>}
+    {!entry ? <main className="mobile-library">
+      <div className="mobile-home-actions"><button className="mobile-primary" disabled={busy} onClick={()=>run(async()=>{const doc=newDocument(); const value={key:crypto.randomUUID(),doc};await draftStore('put',value);await open(value);})}><Plus size={18}/>新しいシナリオ</button><button className="mobile-secondary" disabled={busy} onClick={()=>run(pick)}><FolderOpen size={18}/>ファイルを開く</button></div>
+      <WritingCalendar weeks={26}/>
+      <div className="mobile-library-heading"><h2>端末の下書き</h2><span>{entries.length}</span></div>
+      {!!entries.length&&<div className="mobile-draft-search"><Search size={18}/><input type="search" aria-label="下書きを検索" placeholder="シナリオを検索" value={draftQuery} onChange={event=>setDraftQuery(event.target.value)}/>{draftQuery&&<button aria-label="下書き検索をクリア" onClick={()=>setDraftQuery('')}><X size={18}/></button>}</div>}
+      <div className="mobile-drafts">{filteredEntries.map(value=><SwipeDraft key={value.key} value={value} onOpen={()=>run(()=>open(value))} onDelete={()=>setDeleteTarget(value)}/>)}</div>
+      {!entries.length&&<div className="mobile-library-empty"><FileText size={32}/><p>まだ下書きはありません</p><small>ファイルを開くか、新しいシナリオを作成してください。</small></div>}
+      {!!entries.length&&!filteredEntries.length&&<p role="status">一致する下書きがありません。</p>}
+    </main> : <>
+      {saveDetailsOpen && <SaveSheet entry={entry} syncState={syncState} filePending={filePending} dirty={dirty} failed={draftFailed} busy={busy} onClose={()=>setSaveDetailsOpen(false)} onSave={() => run(async () => { await saveFile(); setSaveDetailsOpen(false); })}/>}
+      {menuOpen && <Sheet title="メニュー" className="mobile-menu" onClose={()=>setMenuOpen(false)}>
+        <button type="button" aria-label="シナリオ情報を編集" onClick={()=>{setMenuOpen(false);setInfoOpen(true);}}><Info size={20}/>シナリオ情報</button>
+        <button type="button" aria-label="元ファイルに保存" disabled={busy} onClick={()=>{setMenuOpen(false);run(saveFile);}}><Save size={20}/>元ファイルに保存</button>
+        <button type="button" aria-label="スマホの設定" onClick={()=>{setMenuOpen(false);setSettingsOpen(true);}}><Settings2 size={20}/>設定</button>
+      </Sheet>}
+      <section className={`mobile-body ${tab==='editor'?'':'hidden'}`}><ScenarioEditor compactToolbar key={`${entry.key}:${session}`} doc={doc} onChange={changed} onEdit={()=>changed()} onOpenItem={openPanelItem} onReady={value=>{editor.current=value;setInstance(value);countTodos(value);if(value)setHeadings(outline(value.getJSON()));}}/></section>
+      {tab === 'flow' && <MobileFlow key={`${entry.key}:${session}`} doc={doc} theme={design.theme}/>}
+      {tab === 'relations' && <section className="mobile-relations" aria-label="相関図の画面"><RelationMap key={`${entry.key}:${session}`} touch library={doc.library} onChange={library=>changed({library})} onOpenItem={openPanelItem}/></section>}
+      {infoOpen && <Sheet title="シナリオ情報" className="notes mobile-settings" onClose={()=>setInfoOpen(false)}>{[['title','シナリオ名'],['systemName','システム名'],['subtitle','シナリオの説明']].map(([key,label])=><label className="mobile-setting" key={key}>{label}<input type="text" aria-label={label} value={doc[key]||''} maxLength={key==='systemName'?80:200} onChange={event=>changed({[key]:event.target.value})}/></label>)}<p>変更は端末に自動保存します。Driveに連携済みなら元ファイルへ自動保存します。</p></Sheet>}
+      {drawer && <div className={`mobile-drawer-shade ${drawer==='panel'?'notes-shade':''}`} onClick={()=>setDrawer(null)}><aside className={`mobile-drawer ${drawer==='panel'?'notes':drawer}`} role="dialog" aria-modal="true" aria-label={drawer==='outline'?'目次':'執筆パネル'} onClick={event=>event.stopPropagation()}>{drawer==='outline'
+        ? <MobileOutline headings={headings} onNavigate={navigate} headerAction={<button className="mobile-drawer-close" aria-label="パネルを閉じる" onClick={()=>setDrawer(null)}><X size={20}/></button>}/>
+        : <SidePanel tab={panelTab} onTab={setPanelTab} value={doc.writingNotes||''} doc={doc} documentKey={`${entry.key}:${session}`} editor={instance} editorContent={panelRevision} openItem={openItem} onItemShown={()=>setOpenItem(null)} onOpenItem={id=>setOpenItem({id})} onChange={changed} onShowEditor={showEditor} todoProps={{keepOpen:true,emptyHint:'下の「TODO」ボタンで、あとで書く場所に目印を置けます。'}} width={320} onWidth={()=>{}} headerAction={<button className="mobile-drawer-close" aria-label="パネルを閉じる" onClick={()=>setDrawer(null)}><X size={20}/></button>}/>}</aside></div>}
+      <nav className="mobile-nav" aria-label="スマホ編集モード">
+        <button type="button" aria-label="目次を開く" aria-expanded={drawer==='outline'} onClick={openOutline}><i><List size={20}/></i><span>目次</span></button>
+        {[['editor','本文',FileText],['flow','プロット',Workflow],['relations','相関図',Users]].map(([id,label,Icon])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>showMode(id)}><i><Icon size={20}/></i><span>{label}</span></button>)}
+        <button type="button" aria-label="執筆メモを開く" title={todoCount?`パネル（TODO ${todoCount}件）`:'パネル（NPC・情報・メモ・TODO）'} aria-expanded={drawer==='panel'} onClick={openPanel}><i><PanelBottom size={20}/>{todoCount>0&&<b className="mobile-nav-count">{todoCount>99?'99+':todoCount}</b>}</i><span>パネル</span></button>
+      </nav>
     </>}
+    {settingsOpen && <MobileSettings design={design} onDesign={setDesign} native={native} busy={busy} run={run} onClose={()=>setSettingsOpen(false)} onPick={()=>run(async()=>{setSettingsOpen(false);await pick();})}/>}
     <input hidden type="file" accept=".json,.trpg.json" ref={input} onChange={event=>{const file=event.target.files[0];event.target.value='';if(file)run(async()=>{const doc=parseScenario(await file.text());const value={key:crypto.randomUUID(),doc};await draftStore('put',value);await open(value);});}}/>
   </div>;
 }

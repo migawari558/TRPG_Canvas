@@ -12,5 +12,17 @@ public class MainActivity extends BridgeActivity {
         androidx.core.view.WindowInsetsControllerCompat bars = new androidx.core.view.WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
         bars.setAppearanceLightStatusBars(true);
         bars.setAppearanceLightNavigationBars(true);
+        // Back closes the screen's topmost sheet first; the page says whether it had one.
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                androidx.activity.OnBackPressedCallback callback = this;
+                getBridge().getWebView().evaluateJavascript("!!(window.trpgBack && window.trpgBack())", handled -> {
+                    if ("true".equals(handled)) return;
+                    callback.setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    callback.setEnabled(true);
+                });
+            }
+        });
     }
 }
