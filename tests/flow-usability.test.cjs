@@ -67,7 +67,7 @@ test('drag finish retains partial overlap but releases fully outside the origina
  }
 });
 test('horizontal arrangement respects nested group connections and puts information below its owner',async()=>{
- const {arrangeFlowLeftToRight,addSceneInformation,informationEdges,isSceneNode,writeFlowScene,removeFlowNode,ungroupFlow}=await import('../src/flow-model.mjs');
+ const {arrangeFlowLeftToRight,addSceneInformation,informationEdges,isSceneNode,removeFlowNode,ungroupFlow}=await import('../src/flow-model.mjs');
  const base={nodes:[{id:'g',type:'sceneGroup',position:{x:0,y:0},data:{label:'章'}},{id:'a',type:'scene',parentId:'g',position:{x:20,y:100},data:{label:'導入'}},{id:'b',type:'scene',parentId:'g',position:{x:20,y:300},data:{label:'探索'}},{id:'c',type:'scene',position:{x:20,y:900},data:{label:'結末'}}],edges:[{id:'ab',source:'a',target:'b'},{id:'bc',source:'b',target:'c'}]};
  const withInfo=addSceneInformation(addSceneInformation(base,'a'),'a'),info=withInfo.nodes.filter(n=>n.type==='sceneInfo');
  assert.equal(info.length,2);assert.equal(informationEdges(withInfo).length,2);assert.equal(withInfo.edges.length,2);
@@ -75,7 +75,6 @@ test('horizontal arrangement respects nested group connections and puts informat
  assert.ok(get('b').position.x>=get('a').position.x+260+100);assert.ok(get('c').position.x>=get('g').position.x+get('g').style.width+100);
  assert.ok(get(info[0].id).position.y>get('a').position.y);assert.ok(get(info[1].id).position.y>get(info[0].id).position.y);
  assert.deepEqual(arrangeFlowLeftToRight(arranged),arranged);
- assert.equal(writeFlowScene({type:'doc',content:[]},withInfo,info[0].id),null);
  assert.ok(ungroupFlow(withInfo).nodes.filter(n=>n.type==='sceneInfo').length===2);
  const deleted=removeFlowNode(withInfo,'a');assert.equal(deleted.nodes.filter(n=>n.type==='sceneInfo').length,2);assert.equal(informationEdges(deleted).length,0);
  assert.ok(deleted.nodes.filter(n=>n.type==='sceneInfo').every(n=>n.data.sceneId===null));

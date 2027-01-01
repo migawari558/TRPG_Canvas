@@ -5,13 +5,20 @@ const sharedLibraryName = 'trpg-canvas-library-v1.json';
 const revision = text => createHash('sha256').update(text).digest('hex');
 let summaryCache = { folder: null, entries: new Map() };
 const summaryCacheLimit = 512;
+// TODO notes are not manuscript text and references count as their name (see src/inline-tokens.mjs).
+function plainText(text) {
+  return text.replace(/\[TODO(?:: (?:\\[\\\]]|[^\\\]\r\n])+)?\]|\[\[(?!TODO(?:\]|: ))(?!\[(?![^\[\]\r\n\\]*\\\]))((?:\\[\\\]]|(?!\[TODO(?:\]|: ))[^\\\]\r\n])+)\]\]/g, (_token, name) => name ? name.replace(/\\([\\\]])/g, '$1') : '');
+}
 function characterCount(doc) {
   if (doc.content) {
     let text = '';
-    (function visit(node) { if (typeof node?.text === 'string') text += node.text; for (const child of node?.content || []) visit(child); })(doc.content);
+    (function visit(node, inCode) {
+      if (typeof node?.text === 'string') text += inCode || node.marks?.some(mark => mark.type === 'code') ? node.text : plainText(node.text);
+      for (const child of node?.content || []) visit(child, inCode || node.type === 'codeBlock');
+    })(doc.content);
     return text.replace(/\s/g, '').length;
   }
-  return doc.markdown
+  return plainText(doc.markdown)
     .replace(/!\[[^\]]*\]\(\s*(?:<[^>]*>|[^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g, '')
     .replace(/<img\b[^>]*>/gi, '')
     .replace(/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=\s]+/gi, '')
@@ -23,12 +30,23 @@ function filePath(folder, id) {
 }
 function validate(doc) {
   if (!doc || doc.version !== 1 || typeof doc.title !== 'string' || typeof doc.markdown !== 'string' || !doc.flow || !Array.isArray(doc.flow.nodes) || !Array.isArray(doc.flow.edges)) throw new Error('対応していないシナリオ形式です');
-  if (doc.flow.nodes.some(n => !n || typeof n.id !== 'string' || !Number.isFinite(n.position?.x) || !Number.isFinite(n.position?.y) || typeof n.data?.label !== 'string') || doc.flow.edges.some(e => !e || typeof e.id !== 'string' || typeof e.source !== 'string' || typeof e.target !== 'string')) throw new Error('フローチャートのデータ形式が不正です');
+  if (doc.flow.nodes.some(n => !n || typeof n.id !== 'string' || !Number.isFinite(n.position?.x) || !Number.isFinite(n.position?.y) || typeof n.data?.label !== 'string') || doc.flow.edges.some(e => !e || typeof e.id !== 'string' || typeof e.source !== 'string' || typeof e.target !== 'string')) throw new Error('プロットのデータ形式が不正です');
   if (JSON.stringify(doc).length > 20_000_000) throw new Error('シナリオが大きすぎます（上限20MB）');
 }
-async function writeAtomic(dest, text) {
+// On Windows, antivirus and sync clients can hold the destination for a moment.
+const renameRetryDelays = [50, 100, 150, 300, 400];
+async function renameWithRetry(from, to, rename = fs.rename) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await rename(from, to); }
+    catch (error) {
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || attempt >= renameRetryDelays.length) throw error;
+      await new Promise(resolve => setTimeout(resolve, renameRetryDelays[attempt]));
+    }
+  }
+}
+async function writeAtomic(dest, text, rename) {
   const temp = `${dest}.${randomUUID()}.tmp`;
-  try { await fs.writeFile(temp, text, { flag: 'wx' }); await fs.rename(temp, dest); }
+  try { await fs.writeFile(temp, text, { flag: 'wx' }); await renameWithRetry(temp, dest, rename); }
   finally { await fs.rm(temp, { force: true }).catch(() => {}); }
 }
 async function restoreSharedLibrary(folder) {
@@ -125,4 +143,4 @@ async function remove(folder, id, baseRevision, trashItem) {
   if (!baseRevision || current.revision !== baseRevision) throw new Error('確認後にシナリオが変更されました。一覧を更新して、もう一度削除してください。');
   await trashItem(filePath(folder, id));
 }
-module.exports = { read, list, save, remove, validate, filePath, restoreSharedLibrary };
+module.exports = { read, list, save, remove, validate, filePath, restoreSharedLibrary, writeAtomic };

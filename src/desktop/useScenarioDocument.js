@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
+import { decodeContent, encodeContent } from '../inline-tokens.mjs';
 
 const AUTOSAVE_DELAY = 650;
 const DERIVED_CONTENT_DELAY = 220;
@@ -26,14 +27,18 @@ export function useScenarioDocument({ onError }) {
     setLoadGeneration(value => value + 1); setSaveState('saved');
   }, []);
 
-  const persist = useCallback(() => {
+  const persist = useCallback(options => {
+    // Saving, closing and switching take in what is still being typed; autosave leaves
+    // those fields alone, so that Esc can still cancel them.
+    if (!options?.autosave) window.dispatchEvent(new Event('trpg-flush-drafts'));
     clearTimeout(autosaveTimer.current);
     const next = queue.current.catch(() => {}).then(async () => {
       let snapshot = docRef.current;
       if (!snapshot || changeVersion.current === savedVersion.current) return;
       const activeEditor = editorRef.current;
       if (activeEditor && !activeEditor.isDestroyed && serializeMarkdown.current) {
-        const content = activeEditor.getJSON(), markdown = serializeMarkdown.current();
+        // The saved form never contains the in-memory chip nodes.
+        const content = encodeContent(activeEditor.getJSON()), markdown = serializeMarkdown.current();
         if (snapshot.content !== content || snapshot.markdown !== markdown) {
           snapshot = { ...snapshot, content, markdown };
           docRef.current = snapshot; setDoc(snapshot);
@@ -62,15 +67,16 @@ export function useScenarioDocument({ onError }) {
 
   const schedulePersist = useCallback(() => {
     clearTimeout(autosaveTimer.current);
-    autosaveTimer.current = setTimeout(() => persist().catch(() => {}), AUTOSAVE_DELAY);
+    autosaveTimer.current = setTimeout(() => persist({ autosave: true }).catch(() => {}), AUTOSAVE_DELAY);
   }, [persist]);
 
   const updateDoc = useCallback(patch => {
     if (!docRef.current) return;
+    if (patch.content) patch = { ...patch, content: encodeContent(patch.content) };
     const next = { ...docRef.current, ...patch, updatedAt: new Date().toISOString() };
     docRef.current = next; changeVersion.current++;
     setDoc(next); setSaveState('dirty');
-    if (patch.content) setEditorContent(patch.content);
+    if (patch.content) setEditorContent(decodeContent(patch.content));
     schedulePersist();
   }, [schedulePersist]);
 

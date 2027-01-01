@@ -10,7 +10,7 @@ app.whenReady().then(async()=>{
   win=new BrowserWindow({width:1600,height:1100,show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
   const errors=[];win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
   const js=async code=>{try{return await win.webContents.executeJavaScript(code,true);}catch(error){console.error(code,errors);throw error;}};
-  await win.loadFile(path.resolve(__dirname,'../dist/index.html'),{query:{testStorage:'1'}});await delay(900);
+  await win.loadFile(path.resolve(process.env.TEST_DIST||path.join(__dirname,'../dist'),'index.html'),{query:{testStorage:'1'}});await delay(900);
   const doc={id:'drag-test',version:1,title:'グループ追従',markdown:'',flow:{nodes:[
    {id:'g',type:'sceneGroup',position:{x:200,y:200},data:{label:'探索'},style:{width:640,height:320}},
    {id:'a',type:'scene',parentId:'g',position:{x:20,y:100},data:{label:'図書館'}},
@@ -18,7 +18,7 @@ app.whenReady().then(async()=>{
   ],edges:[]}};
   await js(`localStorage.setItem('trpg-canvas-documents-v1',JSON.stringify({'drag-test':{doc:${JSON.stringify(doc)},revision:'r'}}));localStorage.setItem('trpg-library-initialized','true')`);
   win.webContents.reload();await delay(900);win.show();win.focus();
-  await js(`document.querySelectorAll('.mode-switch button')[1].click();document.querySelector('[aria-label="目次を閉じる"]').click();document.querySelector('[aria-label="執筆メモを閉じる"]').click()`);await delay(500);
+  await js(`document.querySelector('.app-rail [data-view=flow]').click();document.querySelector('[aria-label="目次を閉じる"]').click();document.querySelector('[aria-label="執筆メモを閉じる"]').click()`);await delay(500);
   const rects=()=>js(`Object.fromEntries(['g','a','b'].map(id=>{const r=document.querySelector('.react-flow__node[data-id="'+id+'"]').getBoundingClientRect();return [id,{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}]}))`);
   async function drag(id,dx,dy){
    const from=await js(`(()=>{const r=document.querySelector('.react-flow__node[data-id="${id}"] .node-label').getBoundingClientRect();return {x:Math.round(r.x+30),y:Math.round(r.y+r.height/2)}})()`);
@@ -60,7 +60,7 @@ app.whenReady().then(async()=>{
   assert.ok(state.nodes.find(n=>n.id==='b').position.x>state.nodes.find(n=>n.id==='a').position.x+220);
   assert.ok(await js(`!!document.querySelector('.react-flow__node[data-id="a"] .react-flow__handle-right.source')`));
   const {flowSvg}=await import('../src/export.mjs');const svg=flowSvg(state);assert.ok(svg.includes('情報：古い地図'));assert.ok(svg.includes('stroke-dasharray="5 4"'));
-  win.webContents.reload();await delay(900);await js(`document.querySelectorAll('.mode-switch button')[1].click()`);await delay(400);
+  win.webContents.reload();await delay(900);await js(`document.querySelector('.app-rail [data-view=flow]').click()`);await delay(400);
   assert.equal(await js(`document.querySelectorAll('.information-node').length`),2);
   assert.ok(await js(`document.querySelector('.flow-view').textContent.includes('目星に成功')`));
   await fs.writeFile(path.join(output,'group-drag.png'),(await win.webContents.capturePage()).toPNG());

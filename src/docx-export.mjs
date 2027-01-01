@@ -1,5 +1,5 @@
 import {
-  AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun, Packer,
+  AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun, LineRuleType, Packer,
   Paragraph, SectionType, ShadingType, Table, TableCell, TableOfContents, TableRow, TextRun,
   UnderlineType, VerticalAlign, WidthType
 } from 'docx';
@@ -7,7 +7,7 @@ import { flowSvg } from './export.mjs';
 import { normalizeDesign } from './themes.mjs';
 import { documentTheme } from './desktop-themes.mjs';
 import { normalizeImageWidth } from './image-size.mjs';
-import { outline } from './model.mjs';
+import { stripForExport } from './inline-tokens.mjs';
 
 const pageSizes = {
   A4: { width: 210, height: 297 }, A5: { width: 148, height: 210 },
@@ -83,18 +83,28 @@ function headingLevel(level, hasChapter) {
   return [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6][value];
 }
 
+function headingLine(level, colors) {
+  if (level === 0) return { style: BorderStyle.DOUBLE, color: colors.chapter, size: 6, space: 4 };
+  if (level === 1) return { style: BorderStyle.SINGLE, color: colors.heading, size: 12, space: 4 };
+  if (level === 2) return { style: BorderStyle.SINGLE, color: colors.subheading, size: 6, space: 4 };
+  if (level === 3) return { style: BorderStyle.SINGLE, color: colors.border, size: 6, space: 4 };
+  return { style: BorderStyle.DOTTED, color: colors.muted, size: 6, space: 4 };
+}
+
 async function blocks(nodes, context, depth = 0) {
   const result = [];
-  for (const node of nodes || []) {
+  for (const [position, node] of (nodes || []).entries()) {
     if (node.type === 'paragraph') result.push(paragraph(node, { font: context.fonts.body, size: context.bodySize, color: context.colors.text }));
     else if (node.type === 'heading') {
       const isChapter = node.attrs?.level === 0, level = isChapter ? HeadingLevel.HEADING_1 : headingLevel(node.attrs?.level || 1, context.hasChapter);
       const font = isChapter ? context.fonts.chapter : context.fonts.heading;
       const headingSizes = context.columns === 2 ? { 1: 1.35, 2: 1.18, 3: 1.08 } : { 1: 1.75, 2: 1.4, 3: 1.18 };
       const size = isChapter ? Math.round(context.bodySize * (context.columns === 2 ? 1.65 : 2.1)) : Math.round(context.bodySize * (headingSizes[node.attrs?.level] || 1.05));
-      result.push(paragraph(node, { font, size, scale: context.columns === 2 ? 82 : undefined, color: isChapter ? context.colors.chapter : node.attrs?.level === 1 ? context.colors.heading : context.colors.subheading, bold: true }, { heading: level, alignment: isChapter ? AlignmentType.CENTER : AlignmentType.LEFT, spacing: { before: 360, after: 140 }, keepNext: true }));
+      result.push(paragraph(node, { font, size, scale: context.columns === 2 ? 82 : undefined, color: isChapter ? context.colors.chapter : node.attrs?.level === 1 ? context.colors.heading : context.colors.subheading, bold: true }, { heading: level, alignment: isChapter ? AlignmentType.CENTER : AlignmentType.LEFT, spacing: { before: 360, after: 140 }, keepNext: true, border: { bottom: headingLine(node.attrs?.level ?? 1, context.colors) } }));
     } else if (node.type === 'blockquote') {
-      for (const child of node.content || []) result.push(paragraph(child, { font: context.fonts.body, size: context.bodySize, color: context.colors.text }, { indent: { left: 360 }, border: { left: { style: BorderStyle.SINGLE, color: context.colors.accent, size: 18, space: 10 } }, shading: { type: ShadingType.CLEAR, fill: context.colors.quote, color: 'auto' }, spacing: { before: 140, after: 140 } }));
+      // Word merges neighbouring paragraphs that share a border, so keep two blocks apart.
+      if (nodes[position - 1]?.type === 'blockquote') result.push(new Paragraph({ spacing: { line: 120, lineRule: LineRuleType.EXACT, after: 0 } }));
+      for (const child of node.content || []) result.push(paragraph(child, { font: context.fonts.body, size: context.bodySize, color: context.colors.quoteText || context.colors.text }, { indent: { left: 360 }, border: { left: { style: BorderStyle.SINGLE, color: context.colors.accent, size: 18, space: 10 } }, shading: { type: ShadingType.CLEAR, fill: context.colors.quote, color: 'auto' }, spacing: { before: 140, after: 140 } }));
     } else if (node.type === 'bulletList' || node.type === 'orderedList') {
       let index = Number(node.attrs?.start) || 1;
       for (const item of node.content || []) {
@@ -109,7 +119,7 @@ async function blocks(nodes, context, depth = 0) {
         result.push(...await blocks(rest, context, depth + 1));
       }
     } else if (node.type === 'gmNote') {
-      const children = [new Paragraph({ children: [new TextRun({ text: 'GMメモ', bold: true, font: context.fonts.body, size: Math.max(14, context.bodySize - 5), color: context.colors.accent })], spacing: { after: 100 } }), ...await blocks(node.content, context)];
+      const children = [new Paragraph({ children: [new TextRun({ text: 'GMメモ', bold: true, font: context.fonts.body, size: Math.max(14, context.bodySize - 5), color: context.colors.noteMuted || context.colors.accent })], spacing: { after: 100 } }), ...await blocks(node.content, { ...context, colors: { ...context.colors, text: context.colors.noteText || context.colors.text } })];
       result.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: { ...noBorders, left: { style: BorderStyle.SINGLE, color: context.colors.accent, size: 20 } }, rows: [new TableRow({ cantSplit: true, children: [new TableCell({ children, shading: { type: ShadingType.CLEAR, fill: context.colors.note, color: 'auto' }, margins: { top: 160, bottom: 160, left: 220, right: 220 }, verticalAlign: VerticalAlign.CENTER })] })] }));
       result.push(new Paragraph({ spacing: { after: 80 } }));
     } else if (node.type === 'dialogue') {
@@ -123,7 +133,7 @@ async function blocks(nodes, context, depth = 0) {
       const image = await imageData(node, context.columnWidthPx);
       if (image) result.push(new Paragraph({ children: [new ImageRun({ type: image.type, data: image.bytes, transformation: { width: image.width, height: image.height }, altText: { title: image.alt, description: image.alt, name: image.alt } })], alignment: AlignmentType.CENTER, spacing: { before: 120, after: 120 } }));
     } else if (node.type === 'horizontalRule') result.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, color: context.colors.border, size: 6 } }, spacing: { before: 180, after: 180 } }));
-    else if (node.type === 'codeBlock') result.push(paragraph(node, { font: 'Consolas', size: Math.max(12, context.bodySize - 2), color: context.colors.text }, { shading: { type: ShadingType.CLEAR, fill: context.colors.soft, color: 'auto' }, indent: { left: 180, right: 180 }, spacing: { before: 100, after: 100 } }));
+    else if (node.type === 'codeBlock') result.push(paragraph(node, { font: 'Consolas', size: Math.max(12, context.bodySize - 2), color: context.colors.codeText || context.colors.text }, { shading: { type: ShadingType.CLEAR, fill: context.colors.code || context.colors.soft, color: 'auto' }, indent: { left: 180, right: 180 }, spacing: { before: 100, after: 100 } }));
     else result.push(...await blocks(node.content, context, depth));
   }
   return result;
@@ -135,7 +145,7 @@ export async function exportDocx(doc, options = {}) {
   const bodySize = halfPoints(design.fontSize), hasChapter = (doc.content?.content || []).some(node => node.type === 'heading' && node.attrs?.level === 0);
   const colors = Object.fromEntries(Object.entries(theme.colors).map(([key, value]) => [key, cleanColor(value)]));
   const context = { fonts: { body, heading, chapter, dialogue }, colors, bodySize, hasChapter, columns, columnWidthPx: ((usableWidth - (columns - 1) * gap) / columns) * 96 / 25.4 };
-  const bodyChildren = await blocks(doc.content?.content || [], context);
+  const bodyChildren = await blocks(stripForExport(doc.content)?.content || [], context);
   const systemName = String(doc.systemName || '').trim();
   const titleChildren = [
     ...(systemName ? [new Paragraph({ children: [new TextRun({ text: systemName, font: body, size: Math.max(14, bodySize - 6), color: colors.accent })], spacing: { after: 100 } })] : []),
@@ -150,10 +160,10 @@ export async function exportDocx(doc, options = {}) {
     ? [{ properties: baseProperties, children: titleChildren }, { properties: { ...baseProperties, type: SectionType.CONTINUOUS, column: { count: 2, space: twips(gap), equalWidth: true } }, children: bodyChildren }]
     : [{ properties: baseProperties, children: [...titleChildren, ...bodyChildren] }];
   if (options.includeFlow !== false && doc.flow?.nodes?.length && typeof document !== 'undefined') {
-    const flow = await svgPng(flowSvg(doc.flow, outline(doc.content), design.theme, theme.colors), usableWidth * 96 / 25.4, (page.height - margin * 2) * 96 / 25.4);
+    const flow = await svgPng(flowSvg(doc.flow, design.theme, theme.colors), usableWidth * 96 / 25.4, (page.height - margin * 2) * 96 / 25.4);
     sections.push({ properties: { ...baseProperties, type: SectionType.NEXT_PAGE }, children: [
-      new Paragraph({ text: 'シナリオフロー', heading: HeadingLevel.HEADING_1, keepNext: true }),
-      new Paragraph({ children: [new ImageRun({ type: 'png', data: flow.bytes, transformation: { width: flow.width, height: flow.height }, altText: { title: 'シナリオフロー', description: 'シナリオのフローチャート', name: 'シナリオフロー' } })], alignment: AlignmentType.CENTER })
+      new Paragraph({ text: 'シナリオプロット', heading: HeadingLevel.HEADING_1, keepNext: true }),
+      new Paragraph({ children: [new ImageRun({ type: 'png', data: flow.bytes, transformation: { width: flow.width, height: flow.height }, altText: { title: 'シナリオプロット', description: 'シナリオのプロット', name: 'シナリオプロット' } })], alignment: AlignmentType.CENTER })
     ] });
   }
   const file = new Document({

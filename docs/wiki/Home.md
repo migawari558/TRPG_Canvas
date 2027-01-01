@@ -5,8 +5,8 @@
 | ガイド | 内容 |
 | --- | --- |
 | [使い始める](Getting-Started.md) | ダウンロード、インストール、新規作成、更新 |
-| [本文を書く](Writing.md) | Markdown、目次、GMメモ、セリフ、画像、検索 |
-| [フローを作る](Flowchart.md) | シーン、本文との対応、グループ、情報カード |
+| [本文を書く](Writing.md) | 画面の見かた、記法、目次、TODOピン、NPC・情報、執筆メモ |
+| [プロットと相関図](Flowchart.md) | シーン、グループ、情報カード、別ウィンドウ、人物の関係 |
 | [保存と同期](Saving-and-Sync.md) | 保存先、Drive、競合、削除、旧版からの移行 |
 | [表示と書き出し](Export-and-Appearance.md) | 配色、フォント、HTML・PDF・Word |
 | [Androidとよくある質問](Android.md) | スマホの操作、下書き、同期トラブル |

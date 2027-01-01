@@ -15,7 +15,7 @@ app.whenReady().then(async () => {
     const js = async code => { try { return await win.webContents.executeJavaScript(code, true); } catch (error) { console.error('SCRIPT', code); throw error; } };
     const button = label => js(`document.querySelector('button[aria-label=${JSON.stringify(label)}]').click()`);
     const setInput = (selector, value) => js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-    await win.loadFile(path.resolve(__dirname, '../dist/index.html'), { query: { testStorage: '1' } }); await delay(1100);
+    await win.loadFile(path.resolve(process.env.TEST_DIST || path.join(__dirname, '../dist'), 'index.html'), { query: { testStorage: '1' } }); await delay(1100);
     await js('localStorage.clear()'); win.webContents.reload(); await delay(1100);
     win.show(); win.focus(); await delay(200);
     await button('目次を閉じる'); await delay(150);
@@ -25,7 +25,7 @@ app.whenReady().then(async () => {
     await fs.writeFile(path.join(output, 'sidebar-closed.png'), (await win.webContents.capturePage()).toPNG());
     await button('目次を開く'); await delay(100);
     assert.ok(await js(`document.querySelector('.main').getBoundingClientRect().left >= 200`));
-    await button('ダッシュボードへ'); await delay(350);
+    await button('マイシナリオ'); await delay(350);
     assert.equal(await js(`document.querySelectorAll('.scenario-card').length`), 1);
     await js(`(()=>{const key='trpg-canvas-documents-v1';const data=JSON.parse(localStorage.getItem(key));const original=Object.values(data)[0];const id=crypto.randomUUID();data[id]={doc:{...original.doc,id,title:'星空の観測所',subtitle:'星をめぐる探索シナリオ'},revision:crypto.randomUUID()};localStorage.setItem(key,JSON.stringify(data));})()`);
     await button('ダッシュボードの一覧を更新'); await delay(250);
@@ -51,9 +51,9 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('.new-scenario-form').requestSubmit()`); await delay(500);
     assert.equal(await js(`document.querySelector('.tiptap').textContent`),'');
     assert.equal(await js(`document.querySelector('[aria-label="システム名"]').value`),'テストTRPG');
-    await js(`document.querySelectorAll('.mode-switch button')[1].click()`); await delay(150);
+    await js(`document.querySelector('.app-rail [data-view=flow]').click()`); await delay(150);
     assert.equal(await js(`document.querySelectorAll('.react-flow__node').length`),0);
-    await js(`document.querySelectorAll('.mode-switch button')[0].click()`); await delay(150);
+    await js(`document.querySelector('.app-rail [data-view=editor]').click()`); await delay(150);
     await button('GMメモ（角丸・網掛け）'); await delay(150);
     assert.ok(await js(`!!document.querySelector('.tiptap aside[data-gm-note]')`));
     assert.equal(await js(`document.querySelectorAll('.tiptap > h2').length`), 0);
@@ -68,7 +68,7 @@ app.whenReady().then(async () => {
     assert.equal(await js(`getSelection().anchorNode.parentElement.closest('.gm-note')`), null);
     await js(`document.execCommand('insertText',false,'メモの外の本文です。')`); await delay(200);
     // Navigation must flush a pending autosave before showing the card.
-    await button('ダッシュボードへ'); await delay(350);
+    await button('マイシナリオ'); await delay(350);
     assert.ok(await js(`Array.from(document.querySelectorAll('.scenario-card')).some(el=>el.textContent.includes('GMメモ検証'))`));
     const doc = await js(`Object.values(JSON.parse(localStorage.getItem('trpg-canvas-documents-v1'))).find(item=>item.doc.title==='GMメモ検証').doc`);
     assert.equal(doc.systemName,'テストTRPG'); assert.equal(doc.subtitle,'現代 / 図書館 / 2人');

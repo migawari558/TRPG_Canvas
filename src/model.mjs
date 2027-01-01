@@ -1,3 +1,4 @@
+import { plainText } from './inline-tokens.mjs';
 export const uid = () => globalThis.crypto.randomUUID();
 export function outline(content) {
   let pos = 0;
@@ -15,10 +16,16 @@ export function outline(content) {
   });
 }
 function nodeSize(node) { return node.type === 'text' ? node.text.length : node.content ? 2 + node.content.reduce((n, child) => n + nodeSize(child), 0) : ['paragraph', 'heading', 'blockquote', 'codeBlock'].includes(node.type) ? 2 : 1; }
-export function textOf(node) { return node.text || `${node.type === 'dialogue' ? node.attrs?.speaker || '' : ''}${(node.content || []).map(textOf).join('')}`; }
+// Reads both saved text and live editor nodes: TODO notes are not part of the manuscript.
+export function textOf(node, inCode) {
+  const code = inCode === true || node.type === 'codeBlock';
+  if (node.text) return code || node.marks?.some(mark => mark.type === 'code') ? node.text : plainText(node.text);
+  if (node.type === 'libraryRef') return node.attrs?.name || '';
+  return `${node.type === 'dialogue' ? node.attrs?.speaker || '' : ''}${(node.content || []).map(child => textOf(child, code)).join('')}`;
+}
 export function characterCount(doc) {
   if (doc?.content) return textOf(doc.content).replace(/\s/g, '').length;
-  const withoutImages = (doc?.markdown || '')
+  const withoutImages = plainText(doc?.markdown || '')
     .replace(/!\[[^\]]*\]\(\s*(?:<[^>]*>|[^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g, '')
     .replace(/<img\b[^>]*>/gi, '')
     .replace(/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=\s]+/gi, '');

@@ -5,6 +5,7 @@ const storage = require('./storage.cjs');
 const { renderPdf } = require('./pdf.cjs');
 const { prepareFolder, saveSettings, resolveWorkspace } = require('./workspace.cjs');
 const { checkForUpdate, downloadUpdate } = require('./update.cjs');
+const { createPlotHost } = require('./plot-window.cjs');
 let mainWindow, folder, closeReady = false, availableUpdate = null, downloadedUpdate = '';
 const dev = process.argv.includes('--dev');
 const currentVersion = app.isPackaged ? app.getVersion() : require('../package.json').version;
@@ -73,13 +74,29 @@ async function start() {
     else await fs.writeFile(result.filePath, content, 'utf8');
     return result.filePath;
   });
-  ipcMain.on('app:close-ready', () => { closeReady = true; mainWindow.close(); });
-  mainWindow = new BrowserWindow({ width: 1440, height: 940, minWidth: 980, minHeight: 700, backgroundColor: '#f7f5ef', title: 'TRPG Canvas', icon: path.join(__dirname, process.platform === 'win32' ? '../assets/icon.ico' : '../assets/icon.png'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  ipcMain.on('app:close-ready', event => { if (event.sender !== mainWindow.webContents) return; closeReady = true; mainWindow.close(); });
+  const icon = path.join(__dirname, process.platform === 'win32' ? '../assets/icon.ico' : '../assets/icon.png');
+  const webPreferences = { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false };
+  const plot = createPlotHost({
+    ipcMain, BrowserWindow, getMainWindow: () => mainWindow,
+    validateFlow: flow => storage.validate({ version: 1, title: '', markdown: '', flow }),
+    windowOptions: { width: 1100, height: 760, minWidth: 640, minHeight: 480, backgroundColor: '#f7f5ef', title: 'プロット - TRPG Canvas', icon, autoHideMenuBar: true, webPreferences: { ...webPreferences, additionalArguments: ['--plot-window'] } },
+    load: window => dev ? window.loadURL('http://127.0.0.1:5173/?window=plot') : window.loadFile(path.join(__dirname, '../dist/index.html'), { query: { window: 'plot' } })
+  });
+  mainWindow = new BrowserWindow({ width: 1440, height: 940, minWidth: 980, minHeight: 700, backgroundColor: '#f7f5ef', title: 'TRPG Canvas', icon, autoHideMenuBar: true, webPreferences });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', event => event.preventDefault());
-  mainWindow.on('close', event => { if (!closeReady) { event.preventDefault(); mainWindow.webContents.send('app:closing'); } });
+  // The plot window goes first, so that its last edit is in the document before saving.
+  mainWindow.on('close', event => {
+    if (closeReady) return;
+    event.preventDefault();
+    plot.close().then(() => mainWindow.webContents.send('app:closing'));
+  });
+  mainWindow.on('closed', () => plot.close());
   if (dev) await mainWindow.loadURL('http://127.0.0.1:5173');
   else await mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+  // A reloaded main window no longer knows what the plot window is editing.
+  mainWindow.webContents.on('did-start-navigation', details => { if (details.isMainFrame && !details.isSameDocument) plot.close(); });
 }
 app.whenReady().then(start).catch(error => { dialog.showErrorBox('起動エラー', error.message); app.quit(); });
 app.on('window-all-closed', () => app.quit());

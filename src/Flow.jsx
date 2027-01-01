@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ReactFlow, Background, Controls, MiniMap, SelectionMode, addEdge, applyNodeChanges, applyEdgeChanges, MarkerType } from '@xyflow/react';
+import { ReactFlow, Background, Controls, SelectionMode, addEdge, applyNodeChanges, applyEdgeChanges, MarkerType } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Layers } from 'lucide-react';
 import { uid } from './model.mjs';
-import { FLOW_GRID, absolutePosition, addFlowCard, addNextScene, addSceneInformation, arrangeFlowLeftToRight, canJoinGroup, finishFlowDrag, fitFlowGroups, informationEdges, isSceneNode, moveNodesToGroup, moveToGroup, newScene, normalizeFlowScenes, projectFlowGroups, removeFlowNode, removeFlowSelection, revealFlowNode, scenesFromHeadings, snapFlowPosition, ungroupFlow, updateFlowNodeData } from './flow-model.mjs';
+import { FLOW_GRID, absolutePosition, addFlowCard, addNextScene, addSceneInformation, arrangeFlowLeftToRight, canJoinGroup, finishFlowDrag, fitFlowGroups, informationEdges, isSceneNode, moveNodesToGroup, moveToGroup, newScene, normalizeFlowScenes, projectFlowGroups, removeFlowNode, removeFlowSelection, revealFlowNode, snapFlowPosition, ungroupFlow, updateFlowNodeData } from './flow-model.mjs';
 import { edgeTypes, nodeTypes } from './flow/FlowElements.jsx';
 import FlowInspector from './flow/FlowInspector.jsx';
 import { EdgeLabelEditor, FlowSearch } from './flow/FlowPanels.jsx';
@@ -13,7 +13,7 @@ const noSelection = { nodes: [], edges: [] };
 const editableElements = 'input,textarea,select,[contenteditable="true"]';
 const isMultiSelect = event => event.ctrlKey || event.metaKey || event.shiftKey;
 
-export default function Flow({ flow, headings, onChange: persistFlow, onNavigate, onWrite }) {
+export default function Flow({ flow, onChange: persistFlow, heading, onOpenWindow, onReturnWindow }) {
   const latestFlow = useRef(flow), dragStartFlow = useRef(null);
   latestFlow.current = flow;
   const onChange = useCallback(next => {
@@ -40,11 +40,12 @@ export default function Flow({ flow, headings, onChange: persistFlow, onNavigate
   useEffect(() => {
     if (normalizationChecked.current) return;
     normalizationChecked.current = true;
-    onChange(normalizeFlowScenes(flow));
+    // Merely showing the plot must not count as an edit.
+    const normalized = fitFlowGroups(normalizeFlowScenes(flow));
+    if (JSON.stringify(normalized) !== JSON.stringify(flow)) onChange(normalized);
   }, [flow, onChange]);
 
   const projected = useMemo(() => projectFlowGroups({ ...flow, edges: [...flow.edges, ...informationEdges(flow)] }), [flow]);
-  const headingsById = useMemo(() => new Map(headings.map(heading => [heading.id, heading])), [headings]);
   const graphNodes = useMemo(() => {
     const byId = new Map(), infoCounts = new Map(), childCounts = new Map();
     for (const node of flow.nodes) {
@@ -60,7 +61,6 @@ export default function Flow({ flow, headings, onChange: persistFlow, onNavigate
         ...node.data,
         ownerLabel: byId.get(node.data.sceneId)?.data.label,
         informationCount: infoCounts.get(node.id) || 0,
-        heading: headingsById.get(node.data.headingId),
         childCount: childCounts.get(node.id) || 0,
         toggleCollapsed: () => {
           const current = latestFlow.current, group = current.nodes.find(item => item.id === node.id);
@@ -68,7 +68,7 @@ export default function Flow({ flow, headings, onChange: persistFlow, onNavigate
         },
       },
     }));
-  }, [headingsById, flow.nodes, onChange, projected.nodes]);
+  }, [flow.nodes, onChange, projected.nodes]);
   const graphEdges = useMemo(() => projected.edges.map(edge => ({
     ...edge, selected: false,
     markerEnd: edge.data?.informationId ? undefined : { type: MarkerType.ArrowClosed },
@@ -146,10 +146,6 @@ export default function Flow({ flow, headings, onChange: persistFlow, onNavigate
       : { source: connection.fromNode.id, target: scene.id };
     onChange({ ...flow, nodes: [...flow.nodes, scene], edges: addEdge({ id: uid(), ...ends }, flow.edges) });
     selectNode(scene.id, true);
-  }
-  function importHeadings() {
-    onChange(arrangeFlowLeftToRight(scenesFromHeadings(flow, headings)));
-    clearSelection(); fit();
   }
   function deleteSelection() {
     onChange(removeFlowSelection(flow, selectedNodes, selectedEdges));
@@ -250,23 +246,22 @@ export default function Flow({ flow, headings, onChange: persistFlow, onNavigate
     setSelected(edge.data?.informationId ? { type: 'node', id: edge.data.informationId } : { type: 'edge', id: edge.id });
   }
 
-  const flowTip = !connecting ? '背景ドラッグで移動 · Shift＋ドラッグで範囲選択'
+  const flowTip = !connecting ? ''
     : connectionSource ? `「${findNode(connectionSource)?.data.label || ''}」からつなぐ先をクリック · Escで中止`
       : '接続元のカードをクリック · Escで中止';
 
   return <div className="flow-view" tabIndex={0} onKeyDown={handleKeyDown} onPointerDown={event => { if (!event.target.closest(`button,${editableElements}`)) event.currentTarget.focus({ preventScroll: true }); }}>
-    <FlowToolbar flow={flow} headings={headings} searchOpen={searchOpen} connecting={connecting} selectionCount={selectionCount} canMoveSelection={canMoveSelection} moveTargets={moveTargets}
+    <FlowToolbar flow={flow} heading={heading} onOpenWindow={onOpenWindow} onReturnWindow={onReturnWindow} searchOpen={searchOpen} connecting={connecting} selectionCount={selectionCount} canMoveSelection={canMoveSelection} moveTargets={moveTargets}
       onArrange={() => { onChange(arrangeFlowLeftToRight(flow)); fit(); }}
       onToggleSearch={() => setSearchOpen(value => !value)}
       onConnect={startConnection}
       onMoveSelection={groupId => onChange(moveNodesToGroup(flow, selectedCardIds, groupId))}
       onDeleteSelection={deleteSelection}
       onAdd={add}
-      onImportHeadings={importHeadings}
       onUngroup={() => { onChange(ungroupFlow(flow)); fit(); }}/>
     <div className="flow-workspace">
       <div className="flow-canvas" ref={canvasRef}>
-        {searchOpen && <FlowSearch flow={flow} headingsById={headingsById} inputRef={searchRef} query={query} onQuery={setQuery} tag={tagFilter} onTag={setTagFilter} onSelect={jumpToNode} onClose={() => setSearchOpen(false)}/>}
+        {searchOpen && <FlowSearch flow={flow} inputRef={searchRef} query={query} onQuery={setQuery} tag={tagFilter} onTag={setTagFilter} onSelect={jumpToNode} onClose={() => setSearchOpen(false)}/>}
         {edgeEditor && <EdgeLabelEditor value={edgeEditor} onChange={setEdgeEditor} onSave={() => { setEdgeLabel(edgeEditor.id, edgeEditor.label); setEdgeEditor(null); }} onClose={() => setEdgeEditor(null)}/>}
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={setInstance}
           onNodesChange={handleNodesChange}
@@ -285,22 +280,19 @@ export default function Flow({ flow, headings, onChange: persistFlow, onNavigate
           zoomOnDoubleClick={false} minZoom={0.15} maxZoom={2} fitView fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
           selectionMode={SelectionMode.Partial} selectionKeyCode="Shift" multiSelectionKeyCode={['Control', 'Meta', 'Shift']} panOnDrag={[0, 1]} deleteKeyCode={null}>
           <Background color="#cbd4c9" gap={FLOW_GRID} size={1}/><Controls showInteractive={false}/>
-          <MiniMap pannable zoomable nodeColor={node => node.type === 'sceneGroup' ? '#dbe5d7' : '#a6c2b0'} maskColor="rgba(244,246,240,.65)"/>
         </ReactFlow>
         {!nodes.length && <div className="flow-empty"><Layers size={36}/><h3>シーンがありません</h3><p>シーンを追加し、接続点をドラッグしてつなげます。</p></div>}
         <div className="flow-tip" role="status">{flowTip}</div>
       </div>
       {item && <FlowInspector item={item} isEdge={selected.type === 'edge'} nameRef={nameField}
-        flow={flow} headings={headings} linkedHeading={headingsById.get(item.data?.headingId)}
+        flow={flow}
         onRename={label => selected.type === 'node' ? updateNode({ label }) : setEdgeLabel(item.id, label)}
         onRemove={removeItem}
         onClose={clearSelection}
         onUpdate={updateNode}
         onMoveToGroup={groupId => onChange(moveToGroup(flow, item.id, groupId))}
-        onWrite={onWrite}
         onAddInformation={addInformation}
-        onJump={jumpToNode}
-        onNavigate={onNavigate}/>}
+        onJump={jumpToNode}/>}
     </div>
   </div>;
 }

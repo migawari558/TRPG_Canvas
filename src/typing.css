@@ -1,0 +1,64 @@
+/* Writing feel: desktop manuscript only. */
+.typing-host{position:relative}
+.typing-caret{position:absolute;left:0;top:0;width:2px;border-radius:1px;pointer-events:none;z-index:2;visibility:hidden}
+.typing-caret.glide{transition:transform 80ms ease-out,height 80ms ease-out}
+.typing-caret-on>.typing-caret{visibility:visible}
+.typing-caret-on>.tiptap{caret-color:transparent}
+.typing-caret-on>.tiptap :is(input,textarea){caret-color:auto}
+/* Two identical animations: switching between them restarts the blink after each move. */
+.typing-caret.blink-a{animation:typing-blink-a 1.06s steps(1,end) .5s infinite}
+.typing-caret.blink-b{animation:typing-blink-b 1.06s steps(1,end) .5s infinite}
+@keyframes typing-blink-a{0%{opacity:0}50%{opacity:1}}
+@keyframes typing-blink-b{0%{opacity:0}50%{opacity:1}}
+
+.typing-host>.tiptap>*{transition:opacity .16s ease-out}
+.typing-focus>.tiptap>:not(.typing-current){opacity:.5}
+
+.app .editor-scroll.typing-typewriter .paper{padding-bottom:50vh}
+
+.typing-settings{border:0;padding:0;margin:24px 0}
+.typing-settings legend{font-size:14px;font-weight:600;margin-bottom:4px}
+.typing-option+.typing-option{border-top:1px solid var(--theme-border)}
+.typing-option>label{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 0;cursor:pointer}
+.typing-option>label>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.typing-option strong{font-size:13px}
+.typing-option small{font-size:11px;line-height:1.5;color:var(--theme-muted)}
+.typing-option input[role="switch"]{appearance:none;position:relative;flex:none;width:38px;height:22px;margin:0;border:1px solid var(--theme-border);border-radius:12px;background:var(--theme-muted);cursor:pointer;transition:background .16s,border-color .16s}
+.typing-option input[role="switch"]::before{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--theme-paper);box-shadow:0 1px 3px #0004;transition:transform .16s}
+.typing-option input[role="switch"]:checked{border-color:var(--theme-accent);background:var(--theme-accent)}
+.typing-option input[role="switch"]:checked::before{transform:translateX(16px)}
+.typing-option input:focus-visible{outline:2px solid var(--theme-accent);outline-offset:2px}
+.typing-volume{display:flex;align-items:center;gap:10px;padding:0 0 10px;font-size:12px}
+.typing-volume input{flex:1;min-width:0;accent-color:var(--theme-accent)}
+.typing-volume output{min-width:4ch;text-align:right;color:var(--theme-muted)}
+
+.daily-count{margin:0;font-size:calc(12px * var(--ui-scale,1));color:var(--theme-text);font-variant-numeric:tabular-nums}
+
+/* Writing calendar: cell 11px, gap 3px, weekday column 18px (see WritingCalendar.jsx). */
+.writing-calendar{min-width:0;width:100%}
+.calendar-card{position:relative;box-sizing:border-box;width:fit-content;min-width:min(100%,260px);max-width:100%;padding:10px 12px 12px;border:1px solid var(--theme-border);border-radius:8px;background:var(--theme-paper)}
+.calendar-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-bottom:8px}
+.calendar-legend{display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--theme-muted)}
+.calendar-legend i{width:9px;height:9px;border-radius:2px}
+.calendar-months{position:relative;height:14px;font-size:10px;line-height:12px;color:var(--theme-muted)}
+.calendar-months span{position:absolute;top:0;white-space:nowrap}
+.calendar-plot{position:relative}
+.calendar-plot [role="grid"]{display:flex;flex-direction:column;gap:3px;width:max-content}
+.calendar-row{display:flex;gap:3px;height:11px}
+.calendar-row>[role="rowheader"]{width:15px;font-size:9px;line-height:11px;color:var(--theme-muted)}
+.calendar-row>[role="gridcell"]{width:11px;height:11px;border-radius:2px}
+.calendar-day.today{box-shadow:inset 0 0 0 1px var(--theme-text)}
+.calendar-day:focus-visible{outline:2px solid var(--theme-accent);outline-offset:1px}
+.writing-calendar [data-level="0"]{background:color-mix(in srgb,var(--theme-text) 9%,var(--theme-paper))}
+.writing-calendar [data-level="1"]{background:color-mix(in srgb,var(--theme-accent) 32%,var(--theme-paper))}
+.writing-calendar [data-level="2"]{background:color-mix(in srgb,var(--theme-accent) 55%,var(--theme-paper))}
+.writing-calendar [data-level="3"]{background:color-mix(in srgb,var(--theme-accent) 77%,var(--theme-paper))}
+.writing-calendar [data-level="4"]{background:var(--theme-accent)}
+.calendar-tip{position:absolute;z-index:3;transform:translate(-50%,calc(-100% - 5px));padding:4px 8px;border:1px solid var(--theme-border);border-radius:5px;background:var(--theme-paper);color:var(--theme-text);font-size:11px;white-space:nowrap;pointer-events:none}
+.calendar-tip.start{transform:translate(0,calc(-100% - 5px))}
+.calendar-tip.end{transform:translate(-100%,calc(-100% - 5px))}
+.calendar-summary{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+@media(prefers-reduced-motion:reduce){
+  .typing-host>.tiptap>*,.typing-option input[role="switch"],.typing-option input[role="switch"]::before{transition:none}
+}

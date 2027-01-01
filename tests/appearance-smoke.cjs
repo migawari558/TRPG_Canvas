@@ -7,6 +7,7 @@ const output = path.resolve(__dirname, `../.test-output/appearance-${Date.now()}
 fs.mkdirSync(output, { recursive: true });
 app.setPath('userData', path.join(output, 'profile')); app.setPath('documents', output);
 dialog.showSaveDialog = async (_win, options) => ({ canceled: false, filePath: path.join(output, options.defaultPath) });
+if (process.env.TEST_DIST) { const load = BrowserWindow.prototype.loadFile; BrowserWindow.prototype.loadFile = function (file, options) { return load.call(this, path.resolve(process.env.TEST_DIST, path.basename(file)), options); }; }
 require('../electron/main.cjs');
 const delay = ms => new Promise(r => setTimeout(r, ms));
 app.whenReady().then(async () => {
@@ -101,7 +102,7 @@ app.whenReady().then(async () => {
   assert.ok(await js(`document.documentElement.scrollWidth<=innerWidth`));
   fs.writeFileSync(path.join(output,'small-editor.png'),(await win.webContents.capturePage()).toPNG());
   win.setSize(1440,1000);await click('表示設定');await click('このテーマをもとに作る');
-  assert.equal(await js("document.querySelectorAll('.theme-chips button').length"),72);
+  assert.equal(await js("document.querySelectorAll('.theme-chips button').length"),144);
   await js("document.querySelector('.theme-chips button:last-child').click()");
   await delay(100);
   assert.equal(await js("document.querySelectorAll('.theme-chips')[1].firstElementChild.title"),'#f6f3ed');

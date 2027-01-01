@@ -1,6 +1,6 @@
 {
   "name": "trpg-canvas",
-  "version": "1.0.6",
+  "version": "2.0.0",
   "private": true,
   "description": "TRPGシナリオのためのローカル執筆アプリ",
   "main": "electron/main.cjs",
@@ -40,12 +40,20 @@
     "test:docx": "electron tests/docx-smoke.cjs",
     "dist:win": "npm run build && electron-builder --win nsis portable --x64 --publish never",
     "dist:mac": "npm run build && node scripts/build-mac.cjs",
-    "test:design": "electron tests/design-smoke.cjs"
+    "test:design": "electron tests/design-smoke.cjs",
+    "test:info-blocks": "electron tests/info-blocks-smoke.cjs",
+    "test:library": "electron tests/library-smoke.cjs",
+    "test:plot-window": "electron tests/plot-window-smoke.cjs",
+    "test:relations": "electron tests/relations-smoke.cjs",
+    "test:typing": "electron tests/typing-smoke.cjs",
+    "test:home": "electron tests/home-smoke.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.10",
     "@capacitor/core": "^7.6.10",
     "@tiptap/core": "^2.27.3",
+    "@tiptap/extension-blockquote": "^2.27.3",
+    "@tiptap/extension-code-block": "^2.27.3",
     "@tiptap/extension-heading": "^2.27.3",
     "@tiptap/extension-image": "^2.27.3",
     "@tiptap/extension-placeholder": "^2.11.5",

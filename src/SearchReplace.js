@@ -10,15 +10,26 @@ export function findMatches(doc, query, caseSensitive = false) {
   const matches = [];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return;
-    let text = '', start = pos + 1;
+    // Reference names are searched like text. A run maps its characters to positions.
+    let text = '', runs = [];
+    const runAt = index => runs.findLast(run => run.index <= index);
     const flush = () => {
       regex.lastIndex = 0;
-      for (let match; (match = regex.exec(text));) matches.push({ from: start + match.index, to: start + match.index + match[0].length });
-      text = '';
+      for (let match; (match = regex.exec(text));) {
+        const first = runAt(match.index), end = match.index + match[0].length, last = runAt(end - 1);
+        const lead = match.index - first.index;
+        matches.push({
+          from: first.atom ? first.pos : first.pos + lead,
+          to: last.atom ? last.pos + 1 : last.pos + end - last.index,
+          lead: first.atom ? lead : 0, length: match[0].length
+        });
+      }
+      text = ''; runs = [];
     };
     node.forEach((child, offset) => {
-      if (child.isText) { if (!text) start = pos + 1 + offset; text += child.text; }
-      else flush();
+      const atom = child.type.name === 'libraryRef', value = atom ? child.attrs.name : child.isText ? child.text : null;
+      if (value === null) return flush();
+      if (value) { runs.push({ index: text.length, pos: pos + 1 + offset, atom }); text += value; }
     });
     flush(); return false;
   });
@@ -73,8 +84,28 @@ export function replaceMatches(editor, replacement, all = false) {
   const search = searchKey.getState(editor.state), matches = all ? search.matches : search.matches.slice(search.active, search.active + 1);
   if (!matches.length || !editor.isEditable) return 0;
   const tr = closeHistory(editor.state.tr);
-  for (const match of [...matches].reverse()) tr.insertText(replacement, match.from, match.to);
-  tr.setMeta(searchKey, { startAt: all ? 0 : matches[0].from + replacement.length });
+  // Matches that share a reference are rewritten together.
+  const groups = [];
+  for (const match of matches) {
+    const group = groups.at(-1);
+    if (group && match.from < group.to) { group.matches.push(match); group.to = Math.max(group.to, match.to); }
+    else groups.push({ from: match.from, to: match.to, matches: [match] });
+  }
+  const name = node => node.type.name === 'libraryRef' ? node.attrs.name : '';
+  let chip = false;
+  for (const { from, to, matches: inside } of groups.reverse()) {
+    const node = tr.doc.nodeAt(from), single = node?.type.name === 'libraryRef' && to === from + 1;
+    let text = tr.doc.textBetween(from, to, '', name);
+    for (const match of [...inside].reverse()) {
+      const at = tr.doc.textBetween(from, match.from, '', name).length + match.lead;
+      text = text.slice(0, at) + replacement + text.slice(at + match.length);
+    }
+    // Inside one reference the chip is renamed; across its edge it becomes text.
+    chip = single && !!text;
+    if (chip) tr.setNodeAttribute(from, 'name', text);
+    else tr.insertText(text, from, to);
+  }
+  tr.setMeta(searchKey, { startAt: all ? 0 : matches[0].from + (chip ? 1 : replacement.length) });
   editor.view.dispatch(tr);
   editor.view.dispatch(closeHistory(editor.state.tr));
   return matches.length;

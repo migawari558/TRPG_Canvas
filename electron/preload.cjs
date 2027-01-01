@@ -1,5 +1,12 @@
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('canvas', {
+const plot = channel => ({
+  send: message => ipcRenderer.send(channel, message),
+  onMessage: callback => { const listener = (_event, message) => callback(message); ipcRenderer.on('plot:message', listener); return () => ipcRenderer.removeListener('plot:message', listener); }
+});
+// The plot window gets no file access: the main window is the only one that saves.
+if (process.argv.includes('--plot-window')) contextBridge.exposeInMainWorld('canvas', { plot: plot('plot:client') });
+else contextBridge.exposeInMainWorld('canvas', {
+  plot: plot('plot:host'),
   info: () => ipcRenderer.invoke('workspace:info'),
   chooseFolder: () => ipcRenderer.invoke('workspace:choose'),
   list: () => ipcRenderer.invoke('document:list'),

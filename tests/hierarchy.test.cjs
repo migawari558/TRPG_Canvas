@@ -13,49 +13,22 @@ test('outline derives real ancestry even when heading levels are skipped', async
   assert.equal(moved.find(h => h.id === 'b').parentId, 'a');
 });
 
-test('nested groups reuse links and preserve manual scenes and edges when regenerated', async () => {
-  const { outline } = await import('../src/model.mjs');
-  const { groupByHeadings, absolutePosition, ungroupFlow, removeFlowNode } = await import('../src/flow-model.mjs');
-  const headings = outline({ content: [heading('a', '章', 2), heading('b', '節', 3), heading('c', '項', 4), heading('d', '結末', 2)] });
-  const flow = { nodes: [
-    { id: 'linked', position: { x: 5, y: 10 }, data: { label: 'カスタム名', headingId: 'c', kind: 'branch' } },
-    { id: 'manual', position: { x: 500, y: 10 }, data: { label: '手動シーン', kind: 'scene' } }
-  ], edges: [{ id: 'edge', source: 'manual', target: 'linked', label: '成功' }] };
-  const grouped = groupByHeadings(flow, headings);
-  assert.equal(grouped.nodes.length, 5);
-  assert.equal(grouped.nodes.filter(n => n.type === 'sceneGroup').length, 2);
-  assert.deepEqual(grouped.edges, flow.edges);
-  const leaf = grouped.nodes.find(n => n.id === 'linked');
-  assert.ok(!Object.hasOwn(leaf.data, 'kind'));
-  assert.equal(leaf.data.label, 'カスタム名');
-  assert.ok(leaf.parentId);
-  const parent = grouped.nodes.find(n => n.id === leaf.parentId);
-  assert.ok(parent.parentId);
-  assert.ok(grouped.nodes.indexOf(parent) < grouped.nodes.indexOf(leaf));
-  const repeated = groupByHeadings(grouped, headings);
-  assert.deepEqual(repeated, grouped);
-  const flat = ungroupFlow(grouped);
-  assert.deepEqual(flat.nodes.find(n => n.id === 'linked').position, absolutePosition(leaf, grouped.nodes));
-  assert.ok(flat.nodes.every(n => !n.parentId && !n.extent));
-  const removed = removeFlowNode(grouped, parent.id);
-  assert.ok(!removed.nodes.find(n => n.id === 'linked').parentId);
-  assert.deepEqual(absolutePosition(removed.nodes.find(n => n.id === 'linked'), removed.nodes), absolutePosition(leaf, grouped.nodes));
-  assert.deepEqual(removed.edges, grouped.edges);
-});
-
-test('grouped HTML uses absolute child coordinates and links to the heading after reorder', async () => {
-  const { outline, newDocument } = await import('../src/model.mjs');
-  const { groupByHeadings, absolutePosition } = await import('../src/flow-model.mjs');
+test('grouped HTML uses absolute child coordinates and no longer links cards to headings', async () => {
+  const { absolutePosition } = await import('../src/flow-model.mjs');
+  const { newDocument } = await import('../src/model.mjs');
   const { exportHtml } = await import('../src/export.mjs');
   const doc = newDocument('Test', '## 親\n\n### 子\n\n本文');
   doc.content = { type: 'doc', content: [heading('a', '親', 2), heading('b', '子', 3)] };
-  doc.flow = groupByHeadings(doc.flow, outline(doc.content));
-  const child = doc.flow.nodes.find(n => n.data.headingId === 'b');
-  child.data.memo = 'PRIVATE_FLOW_MEMO';
-  const position = absolutePosition(child, doc.flow.nodes);
+  doc.flow = { nodes: [
+    { id: 'g', type: 'sceneGroup', position: { x: 40, y: 60 }, style: { width: 320, height: 300 }, data: { label: 'グループ名', headingId: 'a' } },
+    { id: 's', type: 'scene', parentId: 'g', position: { x: 20, y: 100 }, data: { label: 'カード名', headingId: 'b', memo: 'PRIVATE_FLOW_MEMO' } }
+  ], edges: [] };
+  const before = JSON.stringify(doc.flow);
+  const position = absolutePosition(doc.flow.nodes[1], doc.flow.nodes);
   const html = exportHtml(doc);
   assert.ok(html.includes(`translate(${position.x},${position.y})`));
-  assert.ok(html.includes('<a href="#section-1"><text'));
-  assert.ok(html.includes('id="section-1"'));
+  assert.ok(html.includes('>グループ名</tspan>'), 'a group keeps its own name');
+  assert.ok(!/<a [^>]*><text/.test(html));
   assert.ok(!html.includes('PRIVATE_FLOW_MEMO'));
+  assert.equal(JSON.stringify(doc.flow), before, 'heading ids already in files stay');
 });

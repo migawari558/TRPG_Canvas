@@ -14,7 +14,7 @@ app.whenReady().then(async () => {
     win = new BrowserWindow({ width: 1440, height: 1000, show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
     const errors = [];
     win.webContents.on('console-message', (event) => { if (event.level === 'error') { errors.push(event.message); console.error('RENDERER:', event.message); } });
-    await win.loadFile(path.resolve(__dirname, '../dist/index.html'), { query: { testStorage: '1' } });
+    await win.loadFile(path.resolve(process.env.TEST_DIST || path.join(__dirname, '../dist'), 'index.html'), { query: { testStorage: '1' } });
     const js = async code => { try { return await win.webContents.executeJavaScript(code, true); } catch (e) { console.error('SCRIPT:', code); throw e; } };
     const click = text => js(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()===${JSON.stringify(text)})?.click()`);
     await delay(1300);
@@ -32,15 +32,14 @@ app.whenReady().then(async () => {
     await delay(1000);
     await win.webContents.reload(); await delay(800);
     assert.ok(await js('document.querySelector(".tiptap").innerText.includes("検証用の追記")'));
-    await js(`(()=>{const key='trpg-canvas-documents-v1';const data=JSON.parse(localStorage.getItem(key));const item=Object.values(data)[0];item.doc.markdown+='\\n\\n外部端末の編集';delete item.doc.content;item.revision='external-revision';localStorage.setItem(key,JSON.stringify(data));document.querySelector('[aria-label="ダッシュボードへ"]').click();})()`);
+    await js(`(()=>{const key='trpg-canvas-documents-v1';const data=JSON.parse(localStorage.getItem(key));const item=Object.values(data)[0];item.doc.markdown+='\\n\\n外部端末の編集';delete item.doc.content;item.revision='external-revision';localStorage.setItem(key,JSON.stringify(data));document.querySelector('[aria-label="マイシナリオ"]').click();})()`);
     await delay(500);await js(`document.querySelector('.scenario-card').click()`);await delay(500);
     assert.ok(await js('document.querySelector(".tiptap").innerText.includes("外部端末の編集")'));
-    await js(`Array.from(document.querySelectorAll('.mode-switch button')).find(b=>b.textContent.includes('フロー')).click()`); await delay(500);
+    await js(`document.querySelector('.app-rail [data-view=flow]').click()`); await delay(500);
     assert.equal(await js('document.querySelectorAll(".scene-node").length'), 6);
-    await click('シーン'); await delay(250);
+    await click('シーンを追加'); await delay(250);
     assert.equal(await js('document.querySelectorAll(".scene-node").length'), 7);
-    await js(`(()=>{const el=document.querySelector('[aria-label="シーン名をカードで編集"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'検証シーン');el.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-    await js(`document.querySelector('[aria-label="カードの編集を完了"]').click()`);
+    await js(`(()=>{const el=document.querySelector('[aria-label="シーン名"]');Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,'検証シーン');el.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     await delay(800);
     assert.ok(await js('document.querySelector(".flow-canvas").innerText.includes("検証シーン")'));
     await fs.writeFile(path.join(output, 'flow.png'), (await win.webContents.capturePage()).toPNG());

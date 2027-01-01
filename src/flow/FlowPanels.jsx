@@ -2,13 +2,9 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { flowTags, searchFlowNodes } from '../flow-model.mjs';
 
-function searchResultKind(node, headingsById) {
-  if (node.type === 'sceneGroup') return 'グループ';
-  if (node.type === 'sceneInfo') return '情報';
-  return headingsById.has(node.data.headingId) ? '本文あり' : '本文なし';
-}
+const searchResultKind = node => node.type === 'sceneGroup' ? 'グループ' : node.type === 'sceneInfo' ? '情報' : 'シーン';
 
-export function FlowSearch({ flow, headingsById, inputRef, query, onQuery, tag, onTag, onSelect, onClose }) {
+export function FlowSearch({ flow, inputRef, query, onQuery, tag, onTag, onSelect, onClose }) {
   const tags = [...new Set(flow.nodes.flatMap(flowTags))].sort((a, b) => a.localeCompare(b, 'ja'));
   const results = searchFlowNodes(flow, query, tag);
   return <section className="flow-search" aria-label="シーン検索">
@@ -24,7 +20,7 @@ export function FlowSearch({ flow, headingsById, inputRef, query, onQuery, tag, 
     <div className="flow-search-results">
       {results.map(node => <button key={node.id} onClick={() => onSelect(node)}>
         <strong>{node.data.label}</strong>
-        <small>{searchResultKind(node, headingsById)}{flowTags(node).length ? ` · ${flowTags(node).join(' / ')}` : ''}</small>
+        <small>{searchResultKind(node)}{flowTags(node).length ? ` · ${flowTags(node).join(' / ')}` : ''}</small>
       </button>)}
       {!results.length && <p>一致するシーンがありません。</p>}
     </div>

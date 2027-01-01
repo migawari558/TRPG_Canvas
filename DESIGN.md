@@ -236,7 +236,7 @@ Small counts and tags communicate structure. The outline total uses soft tint, a
 
 ### Cards / Containers
 
-Flow scenes are paper surfaces with a thin border, scene radius and panel padding (16px). Selection adds a theme accent outline (2px) offset (3px). Information cards use dashed accent borders and panel backgrounds; groups use a translucent panel enclosure and soft tinted heading. Scenario library entries are divided horizontal rows with a document icon, title, statistics and update metadata; hover tints the row. The system name sits with statistics below the title and is included in library search alongside title and description.
+Flow scenes are paper surfaces with a thin border, scene radius and panel padding (16px). Selection adds a theme accent outline (2px) offset (3px). Information cards use dashed accent borders and panel backgrounds; groups use a translucent panel enclosure and soft tinted heading. Scenario library entries are compact, equal-height flat cards in a responsive grid: title (two lines at most), one line of system name and description, then character count and update date; delete appears on hover and keyboard focus. A writing calendar with five accent levels sits above the grid. The system name is included in library search alongside title and description.
 
 ### Inputs / Fields
 

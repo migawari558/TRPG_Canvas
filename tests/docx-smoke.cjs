@@ -9,6 +9,7 @@ fs.mkdirSync(output, { recursive: true });
 app.setPath('userData', path.join(output, `profile-${Date.now()}`));
 app.setPath('documents', output);
 dialog.showSaveDialog = async (_window, options) => ({ canceled: false, filePath: path.join(output, options.defaultPath) });
+if (process.env.TEST_DIST) { const load = BrowserWindow.prototype.loadFile; BrowserWindow.prototype.loadFile = function (file, options) { return load.call(this, path.resolve(process.env.TEST_DIST, path.basename(file)), options); }; }
 require('../electron/main.cjs');
 
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
@@ -60,7 +61,7 @@ app.whenReady().then(async () => {
     assert.match(documentXml, /<w:pgSz[^>]*w:w="8391"[^>]*w:h="11906"/);
     assert.match(documentXml, /<w:cols[^>]*w:num="2"/);
     assert.match(stylesXml, /<w:sz[^>]*w:val="18"/);
-    assert.ok(documentXml.includes('シナリオフロー'));
+    assert.ok(documentXml.includes('シナリオプロット'));
     assert.deepEqual(errors, []);
     console.log(`PASS: Word A5, 2-column, 12px font export with flow chart: ${docxPath}`);
     app.exit(0);

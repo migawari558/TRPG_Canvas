@@ -25,7 +25,7 @@ export function exportStyle(options) {
     body{background:${c.paper};font-size:${fontSize}px}
     main{width:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
     header{padding-bottom:20px;margin-bottom:24px}
-    .copy-block blockquote,.copy-block pre{padding-top:16px}
+    .copy-block > :is(blockquote,pre)::before{display:none}
     h1,h2,h3{break-after:avoid}
     blockquote,pre,svg{break-inside:avoid}
     a{color:inherit;text-decoration:none}
@@ -47,28 +47,34 @@ export function exportStyle(options) {
     header p{margin:0;color:${c.muted};font-size:.88em}
     h1,h2,h3{font-family:${fonts.heading}}
     .scenario-body{font-synthesis:style}
-    .scenario-body :is(h1,h2,h3,h4,h5,h6){margin:2em 0 .6em;padding-bottom:0;line-height:1.5;font-weight:500;break-after:avoid;break-inside:avoid}
-    .scenario-body h1{font-size:1.8em;color:${c.heading}}
+    .scenario-body :is(h1,h2,h3,h4,h5,h6){margin:2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid ${c.border};line-height:1.5;font-weight:500;break-after:avoid;break-inside:avoid}
+    .scenario-body h1{border-bottom:2px solid ${c.heading};font-size:1.8em;color:${c.heading}}
     .scenario-body :is(h2,h3,h4,h5,h6){color:${c.subheading}}
-    .scenario-body h2{font-size:1.47em;border-bottom:1px solid ${c.border};padding-bottom:.4em}
+    .scenario-body h2{font-size:1.47em;border-bottom-color:${c.subheading}}
     .scenario-body h3{font-size:1.18em}
     .scenario-body h4{font-size:1.06em}
     .scenario-body h5{font-size:1em}
     .scenario-body h6{font-size:.95em}
-    .scenario-body .chapter-heading{font-family:${fonts.chapter};color:${c.chapter};font-size:2.2em;text-align:center;margin:2.5em 0 .7em;letter-spacing:.08em;border:0}
+    .scenario-body :is(h4,h5,h6){border-bottom-style:dotted;border-bottom-color:${c.muted}}
+    .scenario-body .chapter-heading{font-family:${fonts.chapter};color:${c.chapter};font-size:2.2em;text-align:center;margin:2.5em 0 .7em;letter-spacing:.08em;border-bottom:3px double ${c.chapter}}
     .scenario-body > :first-child{margin-top:0}
     .scenario-body p{margin:0}
     .blank-line{min-height:1.95em}
     hr{border:0;border-top:1px solid ${c.border};margin:24px 0}
-    blockquote{margin:24px 0;padding:16px 20px;border-left:2px solid ${c.accent};border-radius:0 4px 4px 0;background:${c.quote}}
+    blockquote{margin:24px 0;padding:16px 20px;border-left:2px solid ${c.accent};border-radius:0 4px 4px 0;background:${c.quote};color:${c.quoteText || c.text}}
     blockquote p:first-child{margin-top:0}blockquote p:last-child{margin-bottom:0}
-    pre{margin:24px 0;padding:20px;background:${c.soft};border:1px solid ${c.border};border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
-    code{font-family:Consolas,monospace;background:${c.soft};padding:2px 4px;border-radius:2px}
-    .gm-note{position:relative;margin:24px 0;padding:36px 20px 16px;border:1px solid ${c.border};border-radius:4px;background-color:${c.note};color:${c.text}}
-    .gm-note:before{content:'GMメモ';position:absolute;left:20px;top:12px;font:11px/1.5 'Yu Gothic UI','Meiryo',sans-serif;color:${c.muted}}
+    pre{margin:24px 0;padding:20px;background:${c.code || c.soft};color:${c.codeText || c.text};border:1px solid ${c.border};border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+    code{font-family:Consolas,monospace;background:${c.soft};color:${c.text};padding:2px 4px;border-radius:2px}
+    pre code{padding:0;background:none;color:inherit}
+    :is(blockquote,pre,.gm-note) a{color:inherit}
+    .gm-note{position:relative;margin:24px 0;padding:36px 20px 16px;border:1px solid ${c.border};border-radius:4px;background-color:${c.note};color:${c.noteText || c.text}}
+    .gm-note:before{content:'GMメモ';position:absolute;left:20px;top:12px;font:11px/1.5 'Yu Gothic UI','Meiryo',sans-serif;color:${c.noteMuted || c.muted}}
     .gm-note > :first-child{margin-top:0}.gm-note > :last-child{margin-bottom:0}
-    .copy-block{position:relative}.copy-block blockquote,.copy-block pre{padding-top:44px}
-    .copy-button{position:absolute;top:8px;right:8px;padding:6px 12px;border:1px solid ${c.border};border-radius:4px;background:${c.paper};color:${c.accent};font-size:12px;cursor:pointer}
+    :is(blockquote,.gm-note):has(+ :is(blockquote,.gm-note)),.copy-block:has(+ .copy-block) > :is(blockquote,pre){margin-bottom:12px}
+    :is(blockquote,.gm-note) + :is(blockquote,.gm-note),.copy-block + .copy-block > :is(blockquote,pre){margin-top:12px}
+    .copy-block{position:relative}
+    .copy-block > :is(blockquote,pre)::before{content:'';float:right;width:88px;height:28px}
+    .copy-button{position:absolute;top:10px;right:10px;min-width:84px;padding:5px 10px;line-height:1.5;text-align:center;border:1px solid ${c.border};border-radius:4px;background:${c.paper};color:${c.accent};font-size:12px;cursor:pointer}
     ul[data-type="taskList"]{list-style:none;padding-left:0}
     li[data-type="taskItem"]{display:flex;align-items:flex-start;gap:8px}
     li[data-type="taskItem"] > label{flex:none;display:flex;align-items:center;min-height:1.95em}

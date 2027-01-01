@@ -1,5 +1,8 @@
 import { createPortal } from 'react-dom';
+import FormatToolbar from './desktop/FormatToolbar.jsx';
 import MobileEditorToolbar from './mobile/MobileEditorToolbar.jsx';
+import MobileEditorLayer from './mobile/MobileEditorLayer.jsx';
+import { useBack } from './mobile/back.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -9,6 +12,7 @@ import { Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, Code2, Minu
 import { markdown } from './export.mjs';
 import { HeadingIds } from './HeadingIds.js';
 import { GmNote } from './GmNote.js';
+import { InfoBlocks, SharedInformation } from './InfoBlocks.js';
 import { gmNoteToMarkdown } from './gm-markdown.mjs';
 import { Dialogue } from './Dialogue.jsx';
 import { dialogueToMarkdown } from './dialogue-markdown.mjs';
@@ -21,13 +25,20 @@ import { taskItemToMarkdown } from './task-markdown.mjs';
 import { Underline } from './Underline.js';
 import { SearchReplace } from './SearchReplace.js';
 import FindBar from './FindBar.jsx';
+import { TypingFeel } from './typing/TypingFeel.js';
 import { ScenarioHeading } from './ScenarioHeading.js';
 import { AlignCenter, Heading1 } from 'lucide-react';
 import { blankMarker } from './blank-markdown.mjs';
+import { Pin } from 'lucide-react';
+import { addInlineTokenRules, decodeContent, encodeContent } from './inline-tokens.mjs';
+import { LibraryRef, PasteTokens, ScenarioCodeBlock, TodoPin } from './library/nodes.js';
+import { ReferencePicker } from './library/picker.js';
+import InlineLayer from './library/InlineLayer.jsx';
 import { Underline as UnderlineIcon, Search } from 'lucide-react';
 const converter = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-', blankReplacement: (_content, node) => node.nodeName === 'P' ? `\n\n${blankMarker}\n\n` : node.isBlock ? '\n\n' : '' });
 converter.addRule('emptyParagraph', { filter: node => node.nodeName === 'P' && !node.textContent && [...node.children].every(child => child.tagName === 'BR'), replacement: (_content, node) => `\n\n${Array(node.children.length + 1).fill(blankMarker).join('\n\n')}\n\n` });
 converter.addRule('underline', { filter: ['u'], replacement: content => `<u>${content}</u>` });
+addInlineTokenRules(converter);
 converter.addRule('chapter', { filter: node => node.nodeName === 'H1' && node.hasAttribute('data-chapter'), replacement: content => `\n\n#! ${content}\n\n` });
 converter.addRule('strikethrough', { filter: ['s', 'del'], replacement: content => `~~${content}~~` });
 converter.addRule('gmNote', { filter: node => node.nodeName === 'ASIDE' && node.hasAttribute('data-gm-note'), replacement: gmNoteToMarkdown });
@@ -41,11 +52,12 @@ converter.addRule('embeddedImage', { filter: node => node.nodeName === 'IMG' && 
 export const serializeEditorMarkdown = editor => converter.turndown(editor.getHTML());
 const blankParagraphCount = content => (content?.content || []).filter(node => node.type === 'paragraph' && !node.content?.length).length;
 const blankMarkerCount = source => (source?.match(/<!-- trpg-blank -->/g) || []).length;
-export default function ScenarioEditor({ doc, onChange, onEdit, onReady, documentHeader, compactToolbar = false, toolbarContainer }) {
+export default function ScenarioEditor({ doc, onChange, onEdit, onReady, documentHeader, compactToolbar = false, toolbarContainer, onOpenItem }) {
   const controlsRef = useRef(null);
   const imageInput = useRef(), importingImage = useRef(false), onEditRef = useRef(onEdit);
   onEditRef.current = onEdit;
   const [findOpen, setFindOpen] = useState(false), [findRequest, setFindRequest] = useState(0);
+  useBack(compactToolbar && findOpen, () => setFindOpen(false));
   function openFind() { setFindOpen(true); setFindRequest(value => value + 1); }
   const [imageError, setImageError] = useState(''), [imageBusy, setImageBusy] = useState(false), [selectedImageWidth, setSelectedImageWidth] = useState(null);
   async function insertImages(files, position) {
@@ -64,8 +76,8 @@ export default function ScenarioEditor({ doc, onChange, onEdit, onReady, documen
     finally { importingImage.current = false; if (!editor.isDestroyed) { editor.setEditable(true); setImageBusy(false); } }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: false }), ScenarioHeading, HeadingIds, GmNote, Dialogue, ScenarioImage, TaskList, ScenarioTaskItem, Underline, SearchReplace, Placeholder.configure({ placeholder: '本文を入力…' })],
-    content: doc.content || markdown.render(doc.markdown),
+    extensions: [StarterKit.configure({ heading: false, blockquote: false, codeBlock: false }), ScenarioCodeBlock, TodoPin.configure({ compact: compactToolbar }), LibraryRef.configure({ compact: compactToolbar }), PasteTokens, ReferencePicker, SharedInformation, ScenarioHeading, HeadingIds, GmNote, InfoBlocks.configure({ showButton: !compactToolbar }), Dialogue, ScenarioImage, TaskList, ScenarioTaskItem, Underline, SearchReplace, TypingFeel.configure({ touch: compactToolbar }), Placeholder.configure({ placeholder: '本文を入力…' })],
+    content: doc.content ? decodeContent(doc.content) : markdown.render(doc.markdown),
     editorProps: { attributes: { 'aria-label': 'シナリオ本文', spellcheck: 'false' },
       handlePaste(view, event) { const files = [...(event.clipboardData?.files || [])]; if (!files.length) return false; insertImages(files, view.state.selection.from); return true; },
       handleDrop(view, event, _slice, moved) { const files = [...(event.dataTransfer?.files || [])]; if (moved || !files.length) return false; event.preventDefault(); insertImages(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from); return true; }
@@ -80,7 +92,7 @@ export default function ScenarioEditor({ doc, onChange, onEdit, onReady, documen
       editor.view.dispatch(editor.state.tr.setMeta('initializeHeadingIds', true).setMeta('addToHistory', false));
       onReady(editor, () => serializeEditorMarkdown(editor));
       const content = editor.getJSON();
-      if (!doc.content || blankParagraphCount(content) > blankMarkerCount(doc.markdown)) onChange({ content, markdown: serializeEditorMarkdown(editor) });
+      if (!doc.content || blankParagraphCount(content) > blankMarkerCount(doc.markdown)) onChange({ content: encodeContent(content), markdown: serializeEditorMarkdown(editor) });
     }
     return () => onReady(null, null);
   }, [editor]);
@@ -108,7 +120,7 @@ export default function ScenarioEditor({ doc, onChange, onEdit, onReady, documen
     };
   }, [editor, compactToolbar]);
   if (!editor) return null;
-  const syntax = ['**文字**', '*文字*', '<u>文字</u>', 'Ctrl+F / Ctrl+H', '#! ＋ Space', '# ＋ Space', '## ＋ Space', '### ＋ Space', '- ＋ Space', '1. ＋ Space', '[] ＋ Space（完了: [x] ＋ Space）', '> ＋ Space', '!!! ＋ Spaceで開始 / Ctrl+Enterで終了（Markdown: :::gm ～ :::）', '::話者名 ＋ Space / Ctrl+Shift+D / Ctrl+Enterで終了', '画像ファイルを選択・貼り付け', '\`\`\` ＋ Space', '---', 'Ctrl+Z', 'Ctrl+Shift+Z'];
+  const syntax = ['**文字**', '*文字*', '<u>文字</u>', 'Ctrl+F / Ctrl+H', '#! ＋ Space', '# ＋ Space', '## ＋ Space', '### ＋ Space', '- ＋ Space', '1. ＋ Space', '[] ＋ Space（完了: [x] ＋ Space）', '> ＋ Spaceで開始 / Ctrl+Shift+Enterで別の枠を続ける / Ctrl+Enterで終了', '!!! ＋ Spaceで開始 / Ctrl+Shift+Enterで別の枠を続ける / Ctrl+Enterで終了（Markdown: :::gm ～ :::）', '::話者名 ＋ Space / Ctrl+Shift+D / Ctrl+Enterで終了', '画像ファイルを選択・貼り付け', '\`\`\` ＋ Space', '---', 'Ctrl+Z', 'Ctrl+Shift+Z'];
   const controls = [
     [Bold, '太字（Ctrl+B）', () => editor.chain().focus().toggleBold().run(), editor.isActive('bold')],
     [Italic, '斜体（Ctrl+I）', () => editor.chain().focus().toggleItalic().run(), editor.isActive('italic')],
@@ -130,6 +142,9 @@ export default function ScenarioEditor({ doc, onChange, onEdit, onReady, documen
     [Undo2, '元に戻す（Ctrl+Z）', () => editor.chain().focus().undo().run()],
     [Redo2, 'やり直す（Ctrl+Shift+Z）', () => editor.chain().focus().redo().run()]
   ];
-  const formattingToolbar = <div className="editor-toolbar" role="toolbar" aria-label="本文の書式"><span className="toolbar-label">本文</span><span className="toolbar-divider"/>{controls.map(([Icon, label, action, active], index) => <button key={label} disabled={imageBusy} title={`${label}\n記法: ${syntax[index]}`} aria-label={label} aria-pressed={!!active} className={active ? 'active' : ''} onClick={action}><Icon size={16}/></button>)}<span className="markdown-badge">Markdown</span></div>;
-  return <><div ref={controlsRef} className={compactToolbar ? "mobile-editor-controls" : "editor-controls"}>{compactToolbar ? <MobileEditorToolbar controls={controls} syntax={syntax} disabled={imageBusy}/> : (toolbarContainer ? createPortal(formattingToolbar, toolbarContainer) : formattingToolbar)}{selectedImageWidth && <div className="image-size-toolbar" role="toolbar" aria-label="画像サイズ"><strong>画像サイズ</strong>{imageWidths.map(width => <button key={width} type="button" aria-label={`画像サイズ${width}%`} aria-pressed={selectedImageWidth === width} onMouseDown={event => event.preventDefault()} onClick={() => { if (editor.commands.updateAttributes('image', { width })) setSelectedImageWidth(width); editor.commands.focus(); }}>{({25:'小',50:'中',75:'大',100:'本文幅'})[width]} <span>{width}%</span></button>)}</div>}{findOpen && <FindBar editor={editor} request={findRequest} onClose={() => setFindOpen(false)}/>}<input className="hidden" ref={imageInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple aria-label="挿入する画像" onChange={event => { const files = [...event.target.files]; event.target.value = ''; insertImages(files); }}/>{imageBusy && <div className="image-status" role="status">画像を読み込み中…</div>}{imageError && <div className="image-error" role="alert">{imageError}<button aria-label="画像エラーを閉じる" onClick={() => setImageError('')}><X size={16}/></button></div>}</div><div className="editor-scroll" onPaste={e => { if (e.defaultPrevented || e.clipboardData.files.length) return; const text = e.clipboardData.getData('text/plain'); if (!e.clipboardData.getData('text/html') && /^(:::gm|:::dialogue|#! |#{1,6} |```|> |\- |\[\] |\[[ xX]\] )/m.test(text)) { e.preventDefault(); editor.commands.insertContent(markdown.render(text)); } }}><article className="paper">{documentHeader}<EditorContent editor={editor}/></article></div></>;
+  // The Android toolbar addresses these by position.
+  syntax.splice(13, 0, '[TODO: メモ] ＋ ] / Ctrl+Shift+M');
+  controls.splice(13, 0, [Pin, 'TODOピンを置く（Ctrl+Shift+M）', () => editor.chain().focus(null, { scrollIntoView: false }).insertTodo().run()]);
+  const formattingToolbar = !compactToolbar && <FormatToolbar editor={editor} disabled={imageBusy} items={controls.map(([Icon, label, action, active], index) => ({ Icon, label, action, active, syntax: syntax[index] }))}/>;
+  return <><div ref={controlsRef} className={compactToolbar ? "mobile-editor-controls" : "editor-controls"}>{compactToolbar ? <MobileEditorToolbar editor={editor} controls={controls} syntax={syntax} disabled={imageBusy}/> : (toolbarContainer ? createPortal(formattingToolbar, toolbarContainer) : formattingToolbar)}{selectedImageWidth && <div className="image-size-toolbar" role="toolbar" aria-label="画像サイズ"><strong>画像サイズ</strong>{imageWidths.map(width => <button key={width} type="button" aria-label={`画像サイズ${width}%`} aria-pressed={selectedImageWidth === width} onMouseDown={event => event.preventDefault()} onClick={() => { if (editor.commands.updateAttributes('image', { width })) setSelectedImageWidth(width); editor.commands.focus(); }}>{({25:'小',50:'中',75:'大',100:'本文幅'})[width]} <span>{width}%</span></button>)}</div>}{findOpen && <FindBar editor={editor} request={findRequest} onClose={() => setFindOpen(false)}/>}<input className="hidden" ref={imageInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple aria-label="挿入する画像" onChange={event => { const files = [...event.target.files]; event.target.value = ''; insertImages(files); }}/>{compactToolbar && <MobileEditorLayer editor={editor} doc={doc} onChange={onChange} onOpenItem={onOpenItem}/>}{imageBusy && <div className="image-status" role="status">画像を読み込み中…</div>}{imageError && <div className="image-error" role="alert">{imageError}<button aria-label="画像エラーを閉じる" onClick={() => setImageError('')}><X size={16}/></button></div>}</div><div className="editor-scroll" onPaste={e => { if (e.defaultPrevented || e.clipboardData.files.length) return; const text = e.clipboardData.getData('text/plain'); if (!e.clipboardData.getData('text/html') && /^(:::gm|:::dialogue|#! |#{1,6} |```|> |\- |\[\] |\[[ xX]\] )/m.test(text)) { e.preventDefault(); editor.commands.insertContent(markdown.render(text)); } }}><article className="paper">{documentHeader}<EditorContent editor={editor}/></article></div>{!compactToolbar && <InlineLayer editor={editor} doc={doc} onChange={onChange} onOpenItem={onOpenItem}/>}</>;
 }

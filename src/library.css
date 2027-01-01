@@ -1,0 +1,103 @@
+/* Chips in the manuscript */
+.tiptap .todo-pin { border: 1px solid color-mix(in srgb, var(--theme-accent) 55%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--theme-accent) 7%, transparent); cursor: pointer; }
+.tiptap .todo-pin { display: inline-block; margin: 0 .15em; padding: 0 .4em; color: var(--theme-accent); font-family: 'Yu Gothic UI', 'Meiryo', sans-serif; font-size: max(10px, .68em); font-weight: 600; line-height: 1.6; text-indent: 0; vertical-align: .1em; white-space: normal; user-select: none; }
+/* References read as ordinary text with a faint underline; characters have none. */
+.tiptap .library-ref { text-decoration: underline dotted color-mix(in srgb, var(--theme-muted) 75%, transparent); text-underline-offset: .25em; cursor: pointer; }
+.tiptap .library-ref.unresolved { text-decoration: underline wavy var(--theme-muted); }
+.tiptap .library-ref.npc { text-decoration: none; cursor: text; }
+.tiptap :is(.todo-pin, .library-ref):focus-visible, .tiptap :is(.todo-pin, .library-ref).ProseMirror-selectednode { outline: 2px solid var(--theme-accent); outline-offset: 1px; }
+
+/* Popovers */
+.library-popover { position: fixed; z-index: 150; box-sizing: border-box; width: max-content; max-width: min(300px, calc(100vw - 16px)); max-height: min(320px, calc(100vh - 16px)); overflow: auto; padding: 8px 10px; border: 1px solid var(--theme-border); border-radius: 7px; background: var(--theme-paper); color: var(--theme-text); box-shadow: 0 4px 14px #00000026; font-size: calc(12px * var(--ui-scale, 1)); line-height: 1.6; overflow-wrap: anywhere; }
+.library-popover p { margin: 2px 0; white-space: pre-wrap; }
+.library-popover small { display: block; color: var(--theme-muted); }
+.library-popover button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ref-popover > button { padding: 2px 0; color: var(--theme-accent); text-decoration: underline; }
+.todo-editor input { box-sizing: border-box; width: 260px; max-width: 100%; margin-bottom: 2px; padding: 5px 8px; border: 1px solid var(--theme-border); border-radius: 6px; background: var(--theme-paper); color: var(--theme-text); font: inherit; }
+.library-picker { min-width: 200px; padding: 4px; }
+.library-picker button { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 14px; padding: 5px 8px; border-radius: 4px; text-align: left; }
+.library-picker button > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.library-picker button > small { flex: none; }
+.library-picker button.active { background: var(--theme-soft); color: var(--theme-accent); }
+.library-picker p { padding: 3px 8px; color: var(--theme-muted); }
+
+/* Right panel */
+.notes-body { display: contents; }
+.notes-body[hidden] { display: none; }
+/* One header row: the tab's name, a pill of icon tabs, then the close button. Fits 190px. */
+.app .writing-notes { container-type: inline-size; padding-right: 12px; padding-left: 12px; }
+.writing-notes-heading { gap: 4px; }
+.panel-name { flex: 1; min-width: 0; overflow: hidden; margin: 0; padding: 0; border: 0; color: var(--theme-text); font-family: 'Yu Gothic UI', 'Meiryo', sans-serif; font-size: calc(13px * var(--ui-scale, 1)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.panel-tabs { display: flex; flex: none; gap: 2px; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--theme-text) 6%, transparent); }
+.panel-tabs button { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 34px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--theme-muted); cursor: pointer; }
+.panel-tabs button:hover { color: var(--theme-text); }
+.panel-tabs button[aria-selected="true"] { background: var(--theme-soft); color: var(--theme-accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-accent) 35%, transparent); }
+/* The count sits beside its icon, never over it or the edge of the pill. */
+.panel-tabs button:has(.panel-count) { padding: 0 7px; }
+.panel-count { font-size: 10px; font-weight: 700; line-height: 1; }
+.writing-notes-heading .notes-close { flex: none; }
+@container (max-width: 250px) {
+  .panel-tabs button { min-width: 22px; height: 26px; }
+  .panel-tabs button:has(.panel-count) { gap: 1px; padding: 0 2px; }
+  .panel-count { font-size: 9px; }
+  .panel-tabs { gap: 0; }
+  .writing-notes-heading .notes-close { width: 22px; min-width: 0; padding: 0; }
+}
+.app .writing-notes .notes-body .writing-notes-toolbar { margin-top: 14px; }
+.panel-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; margin-top: 10px; padding: 2px; color: var(--theme-text); font-size: calc(12px * var(--ui-scale, 1)); }
+.panel-body button, .panel-body input, .panel-body select, .panel-body textarea { font: inherit; color: var(--theme-text); }
+.panel-body button { border: 0; border-radius: 5px; background: transparent; cursor: pointer; }
+.panel-body button:disabled { opacity: .5; cursor: default; }
+.panel-body :is(input, select, textarea) { box-sizing: border-box; min-width: 0; width: 100%; padding: 5px 8px; border: 1px solid var(--theme-border); border-radius: 6px; background: var(--theme-paper); }
+.panel-body textarea { resize: vertical; line-height: 1.7; }
+.panel-body :is(button, summary):focus-visible, .panel-tabs button:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 1px; }
+.panel-body .panel-primary { display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 5px 10px; background: var(--theme-accent); color: var(--theme-onAccent); }
+.panel-body .panel-danger { color: var(--theme-accent); font-weight: 700; text-decoration: underline; }
+.panel-list { margin: 0; padding: 0; list-style: none; }
+.panel-list > li + li { border-top: 1px solid var(--theme-border); }
+.panel-row { position: relative; padding: 4px 0; }
+.panel-body .panel-row-main { display: block; width: 100%; padding: 4px; text-align: left; overflow-wrap: anywhere; }
+.panel-body .panel-row-main:hover { background: var(--theme-soft); }
+.panel-row-main > * { display: block; }
+.panel-title { font-weight: 600; }
+.panel-muted, .panel-row small, .panel-empty, .item-meta { color: var(--theme-muted); }
+/* Row actions stay in the tab order and appear on hover or keyboard focus. */
+.panel-actions { display: flex; justify-content: flex-end; gap: 4px; height: 0; overflow: hidden; opacity: 0; }
+.panel-row:is(:hover, :focus-within) .panel-actions { height: auto; overflow: visible; opacity: 1; }
+.panel-body .panel-actions button { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; color: var(--theme-muted); }
+.panel-body .panel-actions button:hover { background: var(--theme-soft); color: var(--theme-accent); }
+.panel-empty { margin: 14px 4px; line-height: 1.9; }
+.panel-empty kbd { margin: 0 .2em; padding: 0 .35em; border: 1px solid var(--theme-border); border-radius: 4px; font: inherit; white-space: nowrap; }
+.info-filter { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 4px; }
+.panel-body .info-filter button { padding: 2px 7px; color: var(--theme-muted); }
+.panel-body .info-filter button[aria-pressed="true"] { background: var(--theme-soft); color: var(--theme-accent); font-weight: 600; }
+.item-form { display: grid; gap: 6px; padding: 8px 0; }
+.item-form p { margin: 0; color: var(--theme-accent); font-weight: 600; }
+.item-form > div { display: flex; justify-content: flex-end; gap: 6px; }
+.item-form > div button { padding: 5px 10px; }
+.info-blocks-list { margin-top: 18px; }
+.info-blocks-list summary { padding: 4px; color: var(--theme-muted); cursor: pointer; }
+.info-blocks-list summary span { margin-left: 6px; }
+.info-bar { display: flex; align-items: center; gap: 4px; }
+.panel-body .info-add { display: flex; flex: 1; justify-content: flex-start; align-items: center; gap: 6px; min-width: 0; padding: 6px 4px; color: var(--theme-muted); text-align: left; }
+.panel-body .info-add:hover { background: var(--theme-soft); color: var(--theme-accent); }
+.panel-body .info-search { margin: 4px 0 6px; }
+.item { padding: 8px 4px; overflow-wrap: anywhere; }
+.item-head { display: flex; align-items: flex-start; gap: 2px; }
+.item-head .panel-title { flex: 1; min-width: 0; padding-top: 2px; }
+.panel-body .item-icon { display: grid; flex: none; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--theme-muted); }
+.panel-body .item-icon:hover { background: var(--theme-soft); color: var(--theme-accent); }
+.item-more { position: relative; flex: none; }
+.item-menu { position: absolute; z-index: 5; top: 100%; right: 0; display: flex; flex-direction: column; min-width: 110px; padding: 4px; border: 1px solid var(--theme-border); border-radius: 6px; background: var(--theme-paper); box-shadow: 0 4px 14px #00000026; white-space: nowrap; }
+.panel-body .item-menu button { padding: 4px 8px; text-align: left; }
+.panel-body .item-menu button:hover { background: var(--theme-soft); }
+.item-menu small { padding: 2px 8px; color: var(--theme-muted); }
+.item-meta { display: flex; flex-wrap: wrap; gap: 0 .7em; }
+.item-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 3px 0 0; color: var(--theme-text); font-size: 1em; line-height: 1.7; white-space: pre-wrap; }
+.item-body.open { -webkit-line-clamp: unset; }
+.panel-body .item-expand { padding: 2px 0; color: var(--theme-accent); }
+.tiptap .dialogue-speaker { position: relative; }
+.speaker-suggestions { position: absolute; z-index: 30; top: 100%; left: 0; display: flex; flex-direction: column; min-width: 150px; max-width: 260px; margin: 0; padding: 4px; border: 1px solid var(--theme-border); border-radius: 7px; background: var(--theme-paper); box-shadow: 0 4px 14px #00000026; font-family: 'Yu Gothic UI', 'Meiryo', sans-serif; font-size: calc(12px * var(--ui-scale, 1)); font-weight: 400; line-height: 1.6; }
+.speaker-suggestions button { display: block; flex: none; min-width: 0; padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--theme-text); font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.speaker-suggestions button[aria-selected="true"] { background: var(--theme-soft); color: var(--theme-accent); }
+.export-todo-note { color: var(--theme-muted); }

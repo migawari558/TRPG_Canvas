@@ -7,8 +7,10 @@ import { Bold, Heading2, Italic, List, ListTodo, Quote, Redo2, StickyNote, Undo2
 import { markdown } from './export.mjs';
 import { ScenarioTaskItem } from './ScenarioTaskItem.js';
 import { serializeWritingNotes } from './writing-notes-markdown.mjs';
+import Menu from './desktop/Menu.jsx';
+import { insertOutlineTemplate, outlineTemplates } from './writing-notes-templates.mjs';
 
-export default function WritingNotes({ value, onChange, width, onWidth, headerAction }) {
+export default function WritingNotes({ value, onChange, width, onWidth, headerAction, tabs, panel }) {
   const drag = useRef(null), lastEmitted = useRef(value || ''), onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const editor = useEditor({
@@ -44,9 +46,16 @@ export default function WritingNotes({ value, onChange, width, onWidth, headerAc
   ] : [];
   return <aside className="writing-notes" style={{ width }}>
     <div className="notes-resizer" role="separator" aria-label="執筆メモの横幅" aria-orientation="vertical" aria-valuemin="190" aria-valuemax="520" aria-valuenow={Math.round(width)} tabIndex={0} onPointerDown={event => { drag.current = { x: event.clientX, width }; event.currentTarget.setPointerCapture(event.pointerId); document.body.classList.add('resizing-notes'); }} onKeyDown={event => { if (event.key === 'ArrowLeft') { event.preventDefault(); onWidth(Math.min(520, width + 20)); } if (event.key === 'ArrowRight') { event.preventDefault(); onWidth(Math.max(190, width - 20)); } }}/>
-    <div className="writing-notes-heading"><span><StickyNote size={15}/>執筆メモ</span>{headerAction || <small>LIVE MARKDOWN</small>}</div>
-    <p className="writing-notes-description">構想・TODOなど。書き出しには含まれません。</p>
-    <div className="writing-notes-toolbar" role="toolbar" aria-label="執筆メモの書式">{controls.map(([Icon, label, syntax, action, active]) => <button key={label} type="button" className={active ? 'active' : ''} aria-label={label} aria-pressed={!!active} title={`${label.replace('執筆メモ：', '')}\n記法: ${syntax}`} onMouseDown={event => event.preventDefault()} onClick={action}><Icon size={13}/></button>)}</div>
+    <div className="writing-notes-heading">{tabs || <span><StickyNote size={15}/>執筆メモ</span>}{headerAction || <small>LIVE MARKDOWN</small>}</div>
+    {!tabs && <p className="writing-notes-description">構想・TODOなど。書き出しには含まれません。</p>}
+    {panel}
+    {/* The notes editor stays mounted on other tabs, keeping its undo history. */}
+    <div className="notes-body" hidden={!!panel}>
+    <div className="writing-notes-toolbar" role="toolbar" aria-label="執筆メモの書式">{controls.map(([Icon, label, syntax, action, active]) => <button key={label} type="button" className={active ? 'active' : ''} aria-label={label} aria-pressed={!!active} title={`${label.replace('執筆メモ：', '')}\n記法: ${syntax}`} onMouseDown={event => event.preventDefault()} onClick={action}><Icon size={13}/></button>)}
+      {editor && <Menu className="template-menu" label="執筆メモ：ひな形" title="見出しのひな形を挿入" onReturn={() => editor.commands.focus()}
+        items={outlineTemplates.map(([name, headings]) => ({ label: name, action: () => insertOutlineTemplate(editor, headings) }))}>ひな形</Menu>}
+    </div>
     <EditorContent editor={editor} className="writing-notes-editor"/>
+    </div>
   </aside>;
 }

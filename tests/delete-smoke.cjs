@@ -6,8 +6,8 @@ app.whenReady().then(async()=>{let win;try{
  const js=async code=>{const value=await win.webContents.executeJavaScript(code,true);await delay(100);return value;};
  const click=text=>js(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()===${JSON.stringify(text)}).click()`);
  const remove=()=>js(`document.querySelector('.scenario-delete').click()`);
- await win.loadFile(path.resolve('dist/index.html'), { query: { testStorage: '1' } });await delay(1200);win.show();win.focus();
- await js(`document.querySelector('[aria-label="ダッシュボードへ"]').click()`);await remove();await delay(200);
+ await win.loadFile(path.resolve(process.env.TEST_DIST || 'dist', 'index.html'), { query: { testStorage: '1' } });await delay(1200);win.show();win.focus();
+ await js(`document.querySelector('[aria-label="マイシナリオ"]').click()`);await remove();await delay(200);
  assert.ok(await js(`document.querySelector('[role="dialog"]').textContent.includes('霧の向こうの灯台')`));
  await fs.writeFile(path.join(output,'confirmation.png'),(await win.webContents.capturePage()).toPNG());
  await click('キャンセル');assert.equal(await js(`document.querySelectorAll('.scenario-card').length`),1);
@@ -19,6 +19,6 @@ app.whenReady().then(async()=>{let win;try{
  assert.equal(await js(`document.querySelectorAll('.scenario-card').length`),0);
  assert.equal(await js(`Object.keys(JSON.parse(localStorage.getItem('trpg-canvas-documents-v1'))).length`),0);
  win.webContents.reload();await delay(1200);assert.equal(await js(`document.querySelectorAll('.scenario-card').length`),0);assert.ok(await js(`!!document.querySelector('.dashboard-empty')`));
- await js(`document.querySelector('.dashboard-actions .primary-button').click()`);await delay(900);assert.ok(await js(`!!document.querySelector('.tiptap')`));
+ await js(`document.querySelector('.dashboard-actions .primary-button').click()`);await delay(200);await js(`(()=>{const title=document.querySelector('[aria-label="新規シナリオのタイトル"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(title,'作り直し');title.dispatchEvent(new Event('input',{bubbles:true}));})()`);await delay(100);await js(`document.querySelector('.new-scenario-form').requestSubmit()`);await delay(900);assert.ok(await js(`!!document.querySelector('.tiptap')`));
  assert.deepEqual(errors,[]);console.log('PASS: confirmation, cancel, stale revision rejection, current/last scenario deletion, no autosave resurrection, empty reload and new creation');app.exit(0);
 }catch(e){console.error(e);win?.destroy();app.exit(1);}});

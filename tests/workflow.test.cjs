@@ -1,10 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-test('scene generation uses H1 groups and H2 scenes, including empty groups and chapters',async()=>{
- const {outline}=await import('../src/model.mjs'),{scenesFromHeadings,removeFlowSelection,absolutePosition}=await import('../src/flow-model.mjs');
- const heading=(id,level)=>({type:'heading',attrs:{headingId:id,level},content:[{type:'text',text:id}]}),headings=outline({content:[heading('chapter',0),heading('group',1),heading('scene',2),heading('detail',3),heading('empty',1)]});
- const flow=scenesFromHeadings({nodes:[],edges:[]},headings);assert.equal(flow.nodes.length,4);assert.equal(flow.nodes.find(n=>n.data.headingId==='empty').type,'sceneGroup');assert.equal(flow.nodes.find(n=>n.data.headingId==='scene').type,'scene');assert.deepEqual(scenesFromHeadings(flow,headings),flow);
- const scene=flow.nodes.find(n=>n.data.headingId==='scene'),parents=flow.nodes.filter(n=>n.type==='sceneGroup').map(n=>n.id),pos=absolutePosition(scene,flow.nodes);flow.edges=[{id:'edge',source:parents[0],target:scene.id}];
- const removed=removeFlowSelection(flow,parents);assert.equal(removed.nodes.length,1);assert.equal(removed.nodes[0].parentId,undefined);assert.deepEqual(removed.nodes[0].position,pos);assert.equal(removed.edges.length,0);assert.equal(flow.nodes.length,4);
+test('removing groups releases their scenes in place and drops their connections',async()=>{
+ const {removeFlowSelection,absolutePosition}=await import('../src/flow-model.mjs');
+ const flow={nodes:[
+  {id:'chapter',type:'sceneGroup',position:{x:40,y:40},data:{label:'chapter'}},
+  {id:'group',type:'sceneGroup',parentId:'chapter',position:{x:20,y:100},data:{label:'group'}},
+  {id:'scene',type:'scene',parentId:'group',position:{x:20,y:100},data:{label:'scene'}}
+ ],edges:[{id:'edge',source:'chapter',target:'scene'}]};
+ const pos=absolutePosition(flow.nodes[2],flow.nodes),removed=removeFlowSelection(flow,['chapter','group']);
+ assert.equal(removed.nodes.length,1);assert.equal(removed.nodes[0].parentId,undefined);assert.deepEqual(removed.nodes[0].position,pos);assert.equal(removed.edges.length,0);assert.equal(flow.nodes.length,3);
 });
 test('export preserves explicit blank lines and includes all heading levels in collapsible contents with anchors',async()=>{
  const {markdown,exportHtml}=await import('../src/export.mjs');

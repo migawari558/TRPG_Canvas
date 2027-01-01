@@ -39,6 +39,8 @@ export const themes = [
   }
 ];
 const customThemeKey = 'trpg-custom-themes-v1';
+// Block backgrounds are optional: without a choice they follow the paper color.
+export const blockColors = ['quote', 'note', 'code'];
 const validColor = /^#[\da-f]{6}$/i;
 let customThemes = [];
 const rgb = color => [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));
@@ -61,7 +63,8 @@ function normalizeCustomRecord(input) {
   if (!input || !themes.some(theme => theme.id === input.baseId) || !['background', 'accent', 'heading'].every(key => validColor.test(input[key]))) throw new Error('テーマの色または土台が不正です');
   const name = String(input.name || '').trim().slice(0, 30);
   if (!name) throw new Error('テーマ名を入力してください');
-  return { id: input.id, name, fonts: input.fonts ? normalizeThemeFonts(input.fonts) : undefined, baseId: input.baseId, background: input.background.toLowerCase(), accent: input.accent.toLowerCase(), heading: input.heading.toLowerCase() };
+  const blocks = Object.fromEntries(blockColors.filter(key => validColor.test(input[key] || '')).map(key => [key, input[key].toLowerCase()]));
+  return { ...blocks, id: input.id, name, fonts: input.fonts ? normalizeThemeFonts(input.fonts) : undefined, baseId: input.baseId, background: input.background.toLowerCase(), accent: input.accent.toLowerCase(), heading: input.heading.toLowerCase() };
 }
 export function previewCustomTheme(input) {
   const record = normalizeCustomRecord(input);
@@ -69,7 +72,14 @@ export function previewCustomTheme(input) {
   const dark = luminance(paper) < .22;
   const accent = readable(record.accent, paper, 4.5), heading = readable(record.heading, paper, 4.5);
   const text = readable(base.colors.text, paper, 7);
+  const soft = mix(paper, accent, dark ? .2 : .12);
+  const quote = record.quote || mix(paper, base.colors.quote, .25);
+  const note = record.note || mix(paper, base.colors.note, .32);
+  const code = record.code || soft, noteText = readable(text, note, 7);
   const colors = {
+    quote, quoteText: readable(text, quote, 7),
+    note, noteText, noteMuted: readable(mix(noteText, note, .35), note, 4.5),
+    code, codeText: readable(text, code, 7),
     bg: mix(paper, base.colors.bg, .2), paper,
     panel: mix(paper, base.colors.panel, .24), text,
     muted: readable(mix(text, paper, .42), paper, 4.5),
@@ -77,10 +87,8 @@ export function previewCustomTheme(input) {
     subheading: readable(mix(base.colors.subheading, heading, .55), paper, 4.5),
     chapter: readable(mix(base.colors.chapter, accent, .4), paper, 4.5),
     accent, onAccent: contrast('#ffffff', accent) > contrast('#000000', accent) ? '#ffffff' : '#000000',
-    soft: mix(paper, accent, dark ? .2 : .12),
+    soft,
     border: mix(paper, text, dark ? .3 : .2),
-    quote: mix(paper, base.colors.quote, .25),
-    note: mix(paper, base.colors.note, .32),
     branch: mix(paper, base.colors.branch, .28),
     ending: mix(paper, base.colors.ending, .28)
   };

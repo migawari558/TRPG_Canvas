@@ -1,4 +1,4 @@
-import { outline, uid } from './model.mjs';
+import { uid } from './model.mjs';
 
 export const FLOW_GRID = 20;
 export const snapFlowPosition = position => ({ x: Math.round(position.x / FLOW_GRID) * FLOW_GRID, y: Math.round(position.y / FLOW_GRID) * FLOW_GRID });
@@ -202,20 +202,6 @@ export function fitFlowGroups(flow) {
   return { ...flow, nodes: nodes.map(({ extent, expandParent, ...node }) => node) };
 }
 
-// Flow groups organize planning independently of manuscript heading levels.
-export function writeFlowScene(content, flow, nodeId) {
-  const node = flow.nodes.find(item => item.id === nodeId);
-  if (!isSceneNode(node)) return null;
-  const existing = outline(content).find(heading => heading.id && heading.id === node.data.headingId);
-  if (existing) return { content, flow, headingId: existing.id, created: false };
-  const headingId = uid();
-  return {
-    content: { type: 'doc', ...content, content: [...(content?.content || []), { type: 'heading', attrs: { level: 2, headingId }, content: [{ type: 'text', text: node.data.label.trim() || '新しいシーン' }] }, { type: 'paragraph' }] },
-    flow: { ...flow, nodes: flow.nodes.map(item => item.id === nodeId ? { ...item, data: { ...item.data, headingId } } : item) },
-    headingId, created: true
-  };
-}
-
 export function canJoinGroup(flow, nodeId, groupId) {
   if (!groupId) return true;
   const byId = new Map(flow.nodes.map(node => [node.id, node]));
@@ -354,57 +340,6 @@ function standalone(node, nodes) {
 
 export function ungroupFlow(flow) {
   return { ...flow, nodes: flow.nodes.map(node => standalone(node, flow.nodes)) };
-}
-
-// Existing connections and manually created scenes survive rebuilding the hierarchy.
-// Reuse stable heading IDs; never guess links from a potentially duplicated title.
-export function groupByHeadings(flow, headings, sceneLevels = false) {
-  const linked = new Map();
-  for (const node of flow.nodes) {
-    if (node.data.headingId && !linked.has(node.data.headingId)) linked.set(node.data.headingId, node);
-  }
-  const entries = new Map(headings.filter(h => h.id).map(heading => {
-    const existing = linked.get(heading.id);
-    return [heading.id, {
-      heading, children: [],
-      node: { ...(existing ? standalone(existing, flow.nodes) : { id: uid(), position: { x: 0, y: 0 }, data: { label: heading.text } }), data: { ...(existing?.data || { label: heading.text }), headingId: heading.id } }
-    }];
-  }));
-  const roots = [];
-  for (const entry of entries.values()) {
-    const parent = entries.get(entry.heading.parentId);
-    (parent ? parent.children : roots).push(entry);
-  }
-  function measure(entry) {
-    entry.children.forEach(measure);
-    const group = entry.children.length || (sceneLevels && entry.heading.level < 2);
-    entry.width = group ? Math.max(272, ...entry.children.map(child => child.width)) + 48 : 260;
-    entry.height = group ? Math.max(180, 90 + entry.children.reduce((height, child) => height + child.height + 30, 0)) : 165;
-  }
-  roots.forEach(measure);
-  const nodes = [];
-  function place(entry, x, y, parentId) {
-    const isGroup = entry.children.length > 0 || (sceneLevels && entry.heading.level < 2);
-    nodes.push({ ...entry.node, type: isGroup ? 'sceneGroup' : 'scene', position: { x, y }, ...(parentId ? { parentId, extent: 'parent' } : {}), ...(isGroup ? { style: { width: entry.width, height: entry.height } } : {}) });
-    let childY = 90;
-    for (const child of entry.children) { place(child, 24, childY, entry.node.id); childY += child.height + 30; }
-  }
-  let x = 40, y = 40, rowHeight = 0;
-  roots.forEach((entry, index) => {
-    if (index > 0 && index % 3 === 0) { x = 40; y += rowHeight + 70; rowHeight = 0; }
-    place(entry, x, y);
-    x += entry.width + 70; rowHeight = Math.max(rowHeight, entry.height);
-  });
-  const used = new Set(nodes.map(node => node.id));
-  const extras = flow.nodes.filter(node => !used.has(node.id));
-  const extraY = roots.length ? y + rowHeight + 100 : 40;
-  extras.forEach((node, index) => nodes.push({ ...standalone(node, flow.nodes), position: { x: 40 + (index % 3) * 330, y: extraY + Math.floor(index / 3) * 170 } }));
-  return normalizeFlowScenes({ ...flow, nodes });
-}
-
-export function scenesFromHeadings(flow, headings) {
-  const selected = headings.filter(h => h.level <= 2), ids = new Set(selected.map(h => h.id));
-  return groupByHeadings(flow, selected.map(h => ({ ...h, parentId: [...h.ancestorIds].reverse().find(id => ids.has(id)) || null })), true);
 }
 
 export function removeFlowSelection(flow, nodeIds, edgeIds = []) {

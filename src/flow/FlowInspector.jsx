@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { FileText, Info, Trash2, X } from 'lucide-react';
+import { Info, Trash2, X } from 'lucide-react';
 import { canJoinGroup, flowTags, isSceneNode } from '../flow-model.mjs';
 
 function InspectorField({ as: Field = 'input', inputRef, value, onValue, ...props }) {
@@ -10,6 +10,11 @@ function InspectorField({ as: Field = 'input', inputRef, value, onValue, ...prop
     onCompositionEnd={event => { composing.current = false; setDraft(null); onValue(event.currentTarget.value); }}
     onInput={event => {
       if (composing.current || event.nativeEvent.isComposing) setDraft(event.currentTarget.value);
+    }}
+    onBlur={event => {
+      // Closing the window can blur a field before the IME conversion is confirmed.
+      if (!composing.current) return;
+      composing.current = false; setDraft(null); onValue(event.currentTarget.value);
     }}
     onChange={event => {
       if (!composing.current && !event.nativeEvent.isComposing) onValue(event.currentTarget.value);
@@ -62,11 +67,10 @@ const kinds = {
   edge: { heading: 'つながりの編集', name: '条件・ラベル', remove: 'つながり' },
 };
 
-function SceneFields({ scene, flow, linkedHeading, onUpdate, onWrite, onAddInformation, onJump }) {
+function SceneFields({ scene, flow, onUpdate, onAddInformation, onJump }) {
   return <>
     <label>シーンメモ<InspectorField key={scene.id} as="textarea" rows={4} maxLength={500} aria-label="シーンメモ" value={scene.data.memo || ''} onValue={memo => onUpdate({ memo })} placeholder="このシーンで起こること、出す手がかりなど"/></label>
     <div className="flow-inspector-actions">
-      <button className="primary-button" onClick={() => onWrite(scene.id)}><FileText size={16}/>{linkedHeading ? '本文を開く' : '本文を書く'}</button>
       <button className="secondary-button" onClick={() => onAddInformation(scene.id)}><Info size={16}/>情報を追加</button>
     </div>
     <SceneRelations scene={scene} flow={flow} onJump={onJump}/>
@@ -85,35 +89,21 @@ function InformationFields({ information, scenes, owner, onUpdate }) {
   </>;
 }
 
-function HeadingLink({ node, headings, linkedHeading, onUpdate, onNavigate }) {
-  return <details className="existing-link">
-    <summary>既存の本文と紐づける</summary>
-    <label>対応する目次<select aria-label="対応する目次" value={node.data.headingId || ''} onChange={event => onUpdate({ headingId: event.target.value || null })}>
-      <option value="">紐づけなし</option>
-      {node.data.headingId && !linkedHeading && <option value={node.data.headingId}>見出しが削除されています</option>}
-      {headings.map(heading => <option key={heading.id || heading.index} value={heading.id || ''}>{'　'.repeat(heading.depth)}{heading.text}</option>)}
-    </select></label>
-    {linkedHeading && <button className="jump-button" onClick={() => onNavigate(linkedHeading)}><FileText size={16}/>対応する本文へ</button>}
-  </details>;
-}
-
-function NodeFields({ node, flow, headings, linkedHeading, onUpdate, onMoveToGroup, onWrite, onAddInformation, onJump, onNavigate }) {
+function NodeFields({ node, flow, onUpdate, onMoveToGroup, onAddInformation, onJump }) {
   const isInformation = node.type === 'sceneInfo';
   const scenes = flow.nodes.filter(isSceneNode);
   const owner = isInformation ? scenes.find(scene => scene.id === node.data.sceneId) : null;
   const groups = flow.nodes.filter(group => group.type === 'sceneGroup' && canJoinGroup(flow, node.id, group.id));
   return <>
-    {isSceneNode(node) && <SceneFields scene={node} flow={flow} linkedHeading={linkedHeading} onUpdate={onUpdate} onWrite={onWrite} onAddInformation={onAddInformation} onJump={onJump}/>}
+    {isSceneNode(node) && <SceneFields scene={node} flow={flow} onUpdate={onUpdate} onAddInformation={onAddInformation} onJump={onJump}/>}
     {owner && <button className="jump-button" onClick={() => onJump(owner)}>提示するシーンへ</button>}
     <TagsEditor key={node.id} node={node} onChange={tags => onUpdate({ tags })}/>
     <label>所属グループ<select aria-label="所属グループ" value={node.parentId || ''} onChange={event => onMoveToGroup(event.target.value)}>
       <option value="">グループの外</option>
       {groups.map(group => <option key={group.id} value={group.id}>{group.data.label}</option>)}
     </select></label>
-    {isInformation
-      ? <InformationFields information={node} scenes={scenes} owner={owner} onUpdate={onUpdate}/>
-      : <HeadingLink node={node} headings={headings} linkedHeading={linkedHeading} onUpdate={onUpdate} onNavigate={onNavigate}/>}
-    {node.type === 'sceneGroup' && <p className="muted small">選択中に「シーン」を追加するとこの中に配置します。枠のサイズは中のシーンに合わせて自動調整されます。ドラッグでまとめて移動できます。所属の変更は本文の順序・見出しを変更しません。</p>}
+    {isInformation && <InformationFields information={node} scenes={scenes} owner={owner} onUpdate={onUpdate}/>}
+    {node.type === 'sceneGroup' && <p className="muted small">選択中に「シーン」を追加するとこの中に配置します。枠のサイズは中のシーンに合わせて自動調整されます。ドラッグでまとめて移動できます。</p>}
   </>;
 }
 

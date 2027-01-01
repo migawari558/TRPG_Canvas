@@ -1,3 +1,5 @@
+import { plainText } from './inline-tokens.mjs';
+
 // Split mixed Markdown lists into normal/task runs so unmarked items stay normal.
 export function normalizeTaskShorthand(source) {
   let fence = null;
@@ -36,7 +38,7 @@ export function taskListPlugin(md) {
             inline.content = inline.content.slice(match[0].length); inline.children = []; md.inline.parse(inline.content, md, state.env, inline.children);
             item[0].attrSet('data-type', 'taskItem'); item[0].attrSet('data-checked', String(checked));
             item[1].hidden = false; item[3].hidden = false;
-            item.splice(1, 0, token('html_block', '', 0, `<label><input type="checkbox"${checked ? ' checked' : ''} aria-label="${md.utils.escapeHtml(inline.content || 'チェック項目')}"><span></span></label><div>`));
+            item.splice(1, 0, token('html_block', '', 0, `<label><input type="checkbox"${checked ? ' checked' : ''} aria-label="${md.utils.escapeHtml((state.env?.plain ? plainText(inline.content) : inline.content) || 'チェック項目')}"><span></span></label><div>`));
             item.splice(item.length - 1, 0, token('html_block', '', 0, '</div>'));
           }
           items.push({ task: !!match, tokens: item }); cursor = last + 1;

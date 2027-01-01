@@ -14,7 +14,7 @@ app.whenReady().then(async () => {
     const errors = [];
     win.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message); });
     const js = code => win.webContents.executeJavaScript(code, true);
-    await win.loadFile(path.resolve('dist/index.html'), { query: { testStorage: '1' } });
+    await win.loadFile(path.resolve(process.env.TEST_DIST || 'dist', 'index.html'), { query: { testStorage: '1' } });
     await delay(900); win.show(); win.focus();
 
     const paragraphs = Array.from({ length: 700 }, (_, index) => `段落${index + 1}　${'長いシナリオの入力性能を確認する本文です。'.repeat(3)}`).join('\n\n');

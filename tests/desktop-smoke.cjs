@@ -10,6 +10,7 @@ app.setPath('documents', output);
 dialog.showSaveDialog = async (_window, options) => ({ canceled: false, filePath: path.join(output, options.defaultPath) });
 dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path.join(output, 'sync-folder')] });
 fs.mkdirSync(path.join(output, 'sync-folder'), { recursive: true });
+if (process.env.TEST_DIST) { const load = BrowserWindow.prototype.loadFile; BrowserWindow.prototype.loadFile = function (file, options) { return load.call(this, path.resolve(process.env.TEST_DIST, path.basename(file)), options); }; }
 require('../electron/main.cjs');
 shell.trashItem = async file => { assert.ok(file.startsWith(output + path.sep)); await fsp.rename(file, file + '.trashed'); };
 const delay = ms => new Promise(r => setTimeout(r, ms));

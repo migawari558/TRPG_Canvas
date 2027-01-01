@@ -11,11 +11,11 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: 1440, height: 950, show: false, webPreferences: { backgroundThrottling: false } });
   const js = code => win.webContents.executeJavaScript(code);
   try {
-    await win.loadFile(path.resolve(__dirname, '../dist/index.html'), { query: { testStorage: '1' } });
+    await win.loadFile(path.resolve(process.env.TEST_DIST || path.join(__dirname, '../dist'), 'index.html'), { query: { testStorage: '1' } });
     win.show();
     win.focus();
     await wait(600);
-    await js("document.querySelectorAll('.mode-switch button')[1].click()");
+    await js("document.querySelector('.app-rail [data-view=flow]').click()");
     await wait(500);
     const card = '.react-flow__node[data-id="intro"] .flow-node-card';
     assert.equal(await js(`document.querySelector('${card}').offsetHeight`), 58);
@@ -50,7 +50,7 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('${card} .node-label').click()`);
     await wait(150);
     assert.equal(await js("document.querySelector('.flow-inspector').tagName"), 'ASIDE');
-    assert.match(await js("document.querySelector('.flow-inspector').textContent"), /本文を書く/);
+    assert.match(await js("document.querySelector('.flow-inspector').textContent"), /情報を追加/);
     await js("document.querySelector('.flow-view').dispatchEvent(new KeyboardEvent('keydown',{key:'F2',bubbles:true}))");
     await wait(120);
     assert.equal(await js("document.activeElement === document.querySelector('.flow-inspector input')"), true);
@@ -73,6 +73,7 @@ app.whenReady().then(async () => {
       const preview = document.querySelector('${card} .flow-node-memo');
       return [preview.textContent, getComputedStyle(preview).webkitLineClamp, preview.scrollHeight > preview.clientHeight];
     })()`), [memo, '2', true]);
+    await js("document.querySelector('.flow-more summary').click()");
     await js("document.querySelector('.flow-shortcuts summary').click()");
     await wait(100);
     assert.equal(await js("document.querySelector('.flow-shortcuts').open"), true);

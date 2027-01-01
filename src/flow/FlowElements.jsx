@@ -3,15 +3,14 @@ import { BaseEdge, getBezierPath, Handle, Position } from '@xyflow/react';
 import { ChevronDown, ChevronRight, FileText, Info, Layers } from 'lucide-react';
 
 function SceneNode({ data, selected }) {
-  const manuscriptStatus = data.heading ? '本文あり' : data.headingId ? 'リンク先なし' : '本文なし';
   const memo = data.memo?.trim();
   return <div className={`scene-node flow-node-card ${memo ? 'has-memo' : ''} ${selected ? 'selected' : ''}`}>
     <Handle type="target" position={Position.Left}/>
     <FileText size={16} className="flow-node-icon" aria-label="シーン"/>
     <div className="flow-node-copy">
       <div className="node-label" title={data.label}>{data.label || '無題のシーン'}</div>
-      <div className="flow-node-meta">{manuscriptStatus}{data.informationCount > 0 && ` · 情報 ${data.informationCount}件`}</div>
       {memo && <p className="flow-node-memo">{memo}</p>}
+      {data.informationCount > 0 && <div className="flow-node-meta">情報 {data.informationCount}件</div>}
     </div>
     <Handle type="source" position={Position.Right}/>
     <Handle id="information" type="source" position={Position.Bottom} isConnectable={false} className="information-handle"/>
@@ -24,7 +23,7 @@ function InformationNode({ data, selected }) {
     <Info size={16} className="flow-node-icon" aria-label="情報"/>
     <div className="flow-node-copy">
       <div className="node-label" title={data.label}>{data.label || '無題の情報'}</div>
-      <div className="flow-node-meta" title={data.condition || data.ownerLabel}>{data.condition || data.ownerLabel || '提示するシーンが未設定'}</div>
+      {(data.condition || data.ownerLabel) && <div className="flow-node-meta" title={data.condition || data.ownerLabel}>{data.condition || data.ownerLabel}</div>}
     </div>
   </div>;
 }

@@ -1,8 +1,10 @@
 import React from 'react';
-import { AlignHorizontalJustifyStart, Keyboard, Layers, Link2, Plus, Search, Trash2 } from 'lucide-react';
-import { isSceneNode } from '../flow-model.mjs';
+import { AlignHorizontalJustifyStart, ExternalLink, Keyboard, Layers, Link2, MoreHorizontal, Plus, Search, Trash2, Undo2 } from 'lucide-react';
 
 const flowShortcuts = [
+  ['背景をドラッグ', '画面を移動'],
+  ['Shift＋ドラッグ', '範囲選択'],
+  ['Ctrl / ⌘＋クリック', '複数選択'],
   ['N', 'シーンを追加'],
   ['Shift+N', '次のシーンを追加して接続'],
   ['G', 'グループを追加'],
@@ -16,12 +18,7 @@ const flowShortcuts = [
 ];
 
 function ShortcutHelp() {
-  return <details className="flow-shortcuts" onKeyDown={event => {
-    if (event.key !== 'Escape') return;
-    event.stopPropagation();
-    event.currentTarget.open = false;
-    event.currentTarget.querySelector('summary').focus();
-  }}>
+  return <details className="flow-shortcuts" onKeyDown={closeOnEscape}>
     <summary><Keyboard size={16} aria-hidden="true"/>ショートカット</summary>
     <dl className="flow-shortcut-list">
       {flowShortcuts.map(([key, action]) => <React.Fragment key={key}>
@@ -39,27 +36,35 @@ function BulkMove({ groups, onMove }) {
   </select></label>;
 }
 
-export default function FlowToolbar({ flow, headings, searchOpen, connecting, selectionCount, canMoveSelection, moveTargets, onArrange, onToggleSearch, onConnect, onMoveSelection, onDeleteSelection, onAdd, onImportHeadings, onUngroup }) {
-  const sceneCount = flow.nodes.filter(isSceneNode).length;
-  const groupCount = flow.nodes.filter(node => node.type === 'sceneGroup').length;
+// Escape closes an open menu and returns focus to its summary.
+function closeOnEscape(event) {
+  if (event.key !== 'Escape') return;
+  event.stopPropagation();
+  event.currentTarget.open = false;
+  event.currentTarget.querySelector('summary').focus();
+}
+
+export default function FlowToolbar({ flow, heading, onOpenWindow, onReturnWindow, searchOpen, connecting, selectionCount, canMoveSelection, moveTargets, onArrange, onToggleSearch, onConnect, onMoveSelection, onDeleteSelection, onAdd, onUngroup }) {
+  const closeMenu = event => { event.currentTarget.closest('.flow-more').open = false; };
   return <div className="flow-toolbar">
-    <div><strong>フローチャート</strong><span>{sceneCount} シーン · {groupCount} グループ · {flow.edges.length} つながり</span></div>
+    {heading && <div className="flow-heading">{heading}</div>}
     <div className="flow-actions">
-      <button title="接続の順序に合わせて左から右に配置" disabled={!flow.nodes.length} onClick={onArrange}><AlignHorizontalJustifyStart size={16}/>左→右に整列</button>
-      <button title="シーンを探す（P / /）" aria-expanded={searchOpen} onClick={onToggleSearch}><Search size={16}/>検索</button>
-      <button aria-pressed={connecting} title="線でつなぐ（C）" onClick={onConnect}><Link2 size={16}/>線でつなぐ</button>
       {canMoveSelection && <BulkMove groups={moveTargets} onMove={onMoveSelection}/>}
-      <button disabled={!selectionCount} aria-label="選択したフローを削除" onClick={onDeleteSelection}><Trash2 size={16}/>選択を削除{selectionCount ? `（${selectionCount}）` : ''}</button>
-      <button className="group-action" onClick={() => onAdd('group')}><Layers size={16}/>グループ</button>
-      <ShortcutHelp/>
-      <details className="flow-legacy flow-more">
-        <summary>その他</summary>
+      {selectionCount > 0 && <button aria-label="選択した項目を削除" onClick={onDeleteSelection}><Trash2 size={16}/>選択を削除（{selectionCount}）</button>}
+      <button aria-pressed={connecting} title="線でつなぐ（C）" onClick={onConnect}><Link2 size={16}/>線でつなぐ</button>
+      <button title="シーンを探す（P / /）" aria-expanded={searchOpen} onClick={onToggleSearch}><Search size={16}/>検索</button>
+      {onOpenWindow && <button onClick={onOpenWindow}><ExternalLink size={16}/>別ウィンドウで開く</button>}
+      {onReturnWindow && <button onClick={onReturnWindow}><Undo2 size={16}/>元のウィンドウに戻す</button>}
+      <details className="flow-legacy flow-more" onKeyDown={closeOnEscape}>
+        <summary><MoreHorizontal size={16} aria-hidden="true"/>その他</summary>
         <div className="flow-more-panel">
-          <button disabled={!headings.some(heading => heading.id && heading.level <= 2)} onClick={onImportHeadings}>H1をグループ・H2をシーンに</button>
-          {flow.nodes.some(node => node.parentId) && <button aria-label="グループを解除" onClick={onUngroup}>グループをすべて解除</button>}
+          <button title="グループを追加（G）" onClick={event => { closeMenu(event); onAdd('group'); }}><Layers size={16}/>グループを追加</button>
+          <button title="接続の順序に合わせて左から右に配置" disabled={!flow.nodes.length} onClick={event => { closeMenu(event); onArrange(); }}><AlignHorizontalJustifyStart size={16}/>左→右に整列</button>
+          {flow.nodes.some(node => node.parentId) && <button aria-label="グループを解除" onClick={event => { closeMenu(event); onUngroup(); }}>グループをすべて解除</button>}
+          <ShortcutHelp/>
         </div>
       </details>
-      <button onClick={() => onAdd('scene')}><Plus size={16}/>シーン</button>
+      <button className="add-scene" onClick={() => onAdd('scene')}><Plus size={16}/>シーンを追加</button>
     </div>
   </div>;
 }
